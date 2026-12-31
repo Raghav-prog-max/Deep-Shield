@@ -9,12 +9,14 @@ import time
 import uuid
 from pathlib import Path
 
+from deep_shield.api import uploads
 from deep_shield.api.routes_intelligence import _analyze_path
 from deep_shield.engines.threat.config import parse_zones
 from deep_shield.jobs.store import AnalysisJobStore
 
 logging.basicConfig(level=os.getenv("DEEPSHIELD_LOG_LEVEL", "INFO"))
 logger = logging.getLogger("deep_shield.worker")
+PURGE_EVERY_SECONDS = 300      # so files outlive the stated time by at most five minutes plus one job
 
 
 def _keep_lease(store: AnalysisJobStore, job_id: str, worker_id: str, every_seconds: int, stop: threading.Event) -> None:
@@ -29,17 +31,17 @@ def run() -> None:
     lease_seconds = max(30, int(os.getenv("DEEPSHIELD_WORKER_LEASE_SECONDS", "90")))
     max_attempts = max(1, int(os.getenv("DEEPSHIELD_WORKER_MAX_ATTEMPTS", "3")))
     heartbeat_seconds = max(5, lease_seconds // 3)
-    retention_hours = float(os.getenv("DEEPSHIELD_RETENTION_HOURS", "168"))
+    retention_hours = uploads.retention_hours()
     worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
     store = AnalysisJobStore()
-    last_purge = 0.0
+    last_purge = float("-inf")
     logger.info("Worker %s polling durable queue (retention_hours=%s)", worker_id, retention_hours)
 
     while True:
-        if retention_hours > 0 and (time.monotonic() - last_purge) >= 3600:
-            purged = store.purge_expired(retention_hours)
+        if retention_hours > 0 and (time.monotonic() - last_purge) >= PURGE_EVERY_SECONDS:
+            purged = store.purge_expired(retention_hours) + store.purge_orphans(retention_hours)
             if purged:
-                logger.info("Purged %s expired job(s) older than %s hours", purged, retention_hours)
+                logger.info("Purged %s expired item(s) older than %s hours", purged, retention_hours)
             last_purge = time.monotonic()
         job = store.claim_next(worker_id, lease_seconds=lease_seconds, max_attempts=max_attempts)
         if job is None:
