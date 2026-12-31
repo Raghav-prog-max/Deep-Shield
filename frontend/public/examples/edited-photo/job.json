@@ -1,0 +1,705 @@
+{
+ "job_id": "example-edited-photo",
+ "status": "completed",
+ "source_name": "coffee_edited.jpg",
+ "created_at": "2026-12-31T16:48:46+00:00",
+ "updated_at": "2026-12-31T16:48:46+00:00",
+ "media_id": "8ea84bdc8453614c",
+ "result": {
+  "media_id": "8ea84bdc8453614c",
+  "media_sha256": "8ea84bdc8453614ca5f7bb38ed061bfbf5214e87ab6e65e781c3bedccbcc0485",
+  "module_results": [
+   {
+    "module": "M01_threat_intelligence",
+    "engine_version": "m01-0.1.0",
+    "media_id": "8ea84bdc8453614c",
+    "media_sha256": "8ea84bdc8453614ca5f7bb38ed061bfbf5214e87ab6e65e781c3bedccbcc0485",
+    "media_type": "image",
+    "source_name": "coffee_edited.jpg",
+    "status": "completed",
+    "tasks_requested": [
+     "object_detection",
+     "zone_entry",
+     "loitering",
+     "unattended_object"
+    ],
+    "task_summaries": [
+     {
+      "task": "object_detection",
+      "classification": "no_target_detections",
+      "score": null,
+      "score_type": "detector_confidence",
+      "basis": "0 person or bag detection(s); output confidence is uncalibrated.",
+      "model": {
+       "model_id": "hustvl/yolos-tiny",
+       "revision": "5a6a017a20cb",
+       "task": "person_and_bag_detection",
+       "license": "Apache-2.0",
+       "source_url": "https://huggingface.co/hustvl/yolos-tiny",
+       "backend": "transformers/pytorch"
+      }
+     },
+     {
+      "task": "zone_entry",
+      "classification": "not_applicable_image",
+      "score": null,
+      "score_type": "rule_score",
+      "basis": "This rule requires timestamped video tracks.",
+      "model": {
+       "model_id": "rule-based-v1",
+       "revision": null,
+       "task": "zone_entry",
+       "license": null,
+       "source_url": null,
+       "backend": "python-rules"
+      }
+     },
+     {
+      "task": "loitering",
+      "classification": "not_applicable_image",
+      "score": null,
+      "score_type": "rule_score",
+      "basis": "This rule requires timestamped video tracks.",
+      "model": {
+       "model_id": "rule-based-v1",
+       "revision": null,
+       "task": "loitering",
+       "license": null,
+       "source_url": null,
+       "backend": "python-rules"
+      }
+     },
+     {
+      "task": "unattended_object",
+      "classification": "not_applicable_image",
+      "score": null,
+      "score_type": "rule_score",
+      "basis": "This rule requires timestamped video tracks.",
+      "model": {
+       "model_id": "rule-based-v1",
+       "revision": null,
+       "task": "unattended_object",
+       "license": null,
+       "source_url": null,
+       "backend": "python-rules"
+      }
+     }
+    ],
+    "findings": [],
+    "media_info": {
+     "width": 600,
+     "height": 400,
+     "objects_detected": 0
+    },
+    "warnings": [],
+    "error": null,
+    "disclaimer": "Advisory indicators for human review. Model scores are uncalibrated and are not proof of authenticity, manipulation, identity or intent.",
+    "processing_ms": 500,
+    "created_at": "2026-12-31T16:48:44+00:00"
+   },
+   {
+    "module": "M02_deepfake_image_integrity",
+    "engine_version": "m02-0.3.0",
+    "media_id": "8ea84bdc8453614c",
+    "media_sha256": "8ea84bdc8453614ca5f7bb38ed061bfbf5214e87ab6e65e781c3bedccbcc0485",
+    "media_type": "image",
+    "source_name": "coffee_edited.jpg",
+    "status": "completed",
+    "tasks_requested": [
+     "face_manipulation",
+     "synthetic_image",
+     "image_manipulation",
+     "frequency_analysis"
+    ],
+    "task_summaries": [
+     {
+      "task": "face_manipulation",
+      "classification": "not_applicable_no_face_detected",
+      "score": null,
+      "score_type": null,
+      "basis": "yunet face detector found no face",
+      "model": null
+     },
+     {
+      "task": "synthetic_image",
+      "classification": "ai_generation_indicated",
+      "score": 0.931,
+      "score_type": "classifier_probability",
+      "basis": "whole image (deepshield-synth-head-v1)",
+      "model": {
+       "model_id": "prithivMLmods/open-deepfake-detection + deepshield-synth-head-v1",
+       "revision": "aaa680d8ff799424ba5d092b6d5e0b999f0e0ab6+head:382a7a930175",
+       "task": "synthetic_image",
+       "license": "apache-2.0",
+       "source_url": "https://huggingface.co/prithivMLmods/open-deepfake-detection",
+       "backend": "transformers+trained_head"
+      }
+     },
+     {
+      "task": "frequency_analysis",
+      "classification": "exploratory_visualization",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "basis": "spectrum plot for the whole image (no face found); visual aid only (indicator did not separate real/fake faces, ROC-AUC 0.52)",
+      "model": {
+       "model_id": "classical:azimuthal_power_spectrum",
+       "revision": null,
+       "task": "frequency_analysis",
+       "license": null,
+       "source_url": null,
+       "backend": "numpy"
+      }
+     },
+     {
+      "task": "image_manipulation",
+      "classification": "exploratory_visualization",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "basis": "ELA + noise-level maps for human review (no automatic verdict); metadata: No EXIF metadata (common after messaging/social-media upload; not evidence).",
+      "model": {
+       "model_id": "classical:ela+noise+exif",
+       "revision": null,
+       "task": "image_manipulation",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv"
+      }
+     }
+    ],
+    "findings": [
+     {
+      "finding_id": "1838035794c8",
+      "module": "M02_deepfake_image_integrity",
+      "task": "synthetic_image",
+      "level": "image",
+      "media_id": "8ea84bdc8453614c",
+      "media_type": "image",
+      "classification": "ai_generation_indicated",
+      "score": 0.931,
+      "score_type": "classifier_probability",
+      "thresholds": {
+       "low": 0.406,
+       "high": 0.75
+      },
+      "predicted_label": "Fake",
+      "raw_scores": {
+       "Fake": 0.931,
+       "Real": 0.069
+      },
+      "frame_index": null,
+      "timestamp_s": null,
+      "time_start_s": null,
+      "time_end_s": null,
+      "track_id": null,
+      "region": null,
+      "detector_confidence": null,
+      "temporal": null,
+      "explanation": null,
+      "model": {
+       "model_id": "prithivMLmods/open-deepfake-detection + deepshield-synth-head-v1",
+       "revision": "aaa680d8ff799424ba5d092b6d5e0b999f0e0ab6+head:382a7a930175",
+       "task": "synthetic_image",
+       "license": "apache-2.0",
+       "source_url": "https://huggingface.co/prithivMLmods/open-deepfake-detection",
+       "backend": "transformers+trained_head"
+      },
+      "evidence": [
+       {
+        "kind": "annotated_image",
+        "path": "8ea84bdc8453614c/synthetic_image_input.jpg",
+        "description": "Input assessed for whole-image AI generation"
+       }
+      ],
+      "limitations": [
+       "Trained whole-image AI-generation head (mlp_ens, l2_norm=True, T=0.8047) on 576 real vs AI images (Hemg + CIFAKE). Held-out test ROC-AUC 0.9409 (vs baseline 0.4741), Decided Acc 0.9061, thresholds low=0.406, high=0.75.",
+       "Best suited to photographic images; artwork, graphics and screenshots are out of scope.",
+       "Assesses whole-image generation only. Localised splicing / copy-move tampering is handled by Module 04 (Visual Forensics).",
+       "Score is temperature-calibrated on the validation split (advisory indicator only; calibration can degrade on unseen generators or heavy recompression and is not proof of manipulation or authenticity)."
+      ],
+      "created_at": "2026-12-31T16:48:45+00:00"
+     },
+     {
+      "finding_id": "4dfe06d32bf6",
+      "module": "M02_deepfake_image_integrity",
+      "task": "frequency_analysis",
+      "level": "image",
+      "media_id": "8ea84bdc8453614c",
+      "media_type": "image",
+      "classification": "exploratory_visualization",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "thresholds": {},
+      "predicted_label": null,
+      "raw_scores": {},
+      "frame_index": null,
+      "timestamp_s": null,
+      "time_start_s": null,
+      "time_end_s": null,
+      "track_id": null,
+      "region": null,
+      "detector_confidence": null,
+      "temporal": null,
+      "explanation": {
+       "method": "azimuthal_power_spectrum",
+       "size": 256,
+       "spectral_slope": -3.2758,
+       "hf_excess": -0.2307,
+       "hf_peak_prominence": 0.7365,
+       "indicator_score": 0.3866
+      },
+      "model": {
+       "model_id": "classical:azimuthal_power_spectrum",
+       "revision": null,
+       "task": "frequency_analysis",
+       "license": null,
+       "source_url": null,
+       "backend": "numpy"
+      },
+      "evidence": [
+       {
+        "kind": "spectrum_plot",
+        "path": "8ea84bdc8453614c/spectrum_image.png",
+        "description": "image: log power spectrum and radial profile"
+       }
+      ],
+      "limitations": [
+       "Visual aid only: the spectral high-frequency indicator did not separate real from StyleGAN faces in our internal check (ROC-AUC 0.52, 50 faces), so no score or verdict is reported. Raw spectral metrics are kept in the explanation for transparency.",
+       "JPEG compression, resizing, sharpening and sensor noise all change the high-frequency band; compare against known-real images from the same source before interpreting."
+      ],
+      "created_at": "2026-12-31T16:48:45+00:00"
+     },
+     {
+      "finding_id": "e6f7b062bf16",
+      "module": "M02_deepfake_image_integrity",
+      "task": "image_manipulation",
+      "level": "image",
+      "media_id": "8ea84bdc8453614c",
+      "media_type": "image",
+      "classification": "exploratory_visualization",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "thresholds": {},
+      "predicted_label": null,
+      "raw_scores": {},
+      "frame_index": null,
+      "timestamp_s": null,
+      "time_start_s": null,
+      "time_end_s": null,
+      "track_id": null,
+      "region": null,
+      "detector_confidence": null,
+      "temporal": null,
+      "explanation": {
+       "method": "ela+local_noise_level_map (exploratory visualization)",
+       "jpeg_quality_for_ela": 90,
+       "block_px": 16,
+       "analysis_scale": 1.0,
+       "ela_mean": 1.91,
+       "ela_p99": 8.0,
+       "noise_median": 3.001,
+       "noise_ratio_p05_p95": [
+        0.31,
+        15.16
+       ],
+       "share_blocks_noise_2x_off": 0.6324,
+       "metadata": {
+        "format": "JPEG",
+        "has_exif": false,
+        "notes": [
+         "No EXIF metadata (common after messaging/social-media upload; not evidence)."
+        ]
+       }
+      },
+      "model": {
+       "model_id": "classical:ela+noise+exif",
+       "revision": null,
+       "task": "image_manipulation",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv"
+      },
+      "evidence": [
+       {
+        "kind": "integrity_panel",
+        "path": "8ea84bdc8453614c/integrity_panel.jpg",
+        "description": "Input | ELA | local noise-level map, side by side"
+       },
+       {
+        "kind": "ela_map",
+        "path": "8ea84bdc8453614c/ela_map.jpg",
+        "description": "Error Level Analysis (JPEG re-compression error)"
+       },
+       {
+        "kind": "noise_map",
+        "path": "8ea84bdc8453614c/noise_map.jpg",
+        "description": "Local noise level vs image median (red >= 2x, blue <= 0.5x)"
+       }
+      ],
+      "limitations": [
+       "Exploratory visualizations for human review; no automatic manipulation verdict or region flags (automatic flagging was unreliable in our checks: missed pastes and flagged textured areas).",
+       "ELA is most informative for JPEG sources; texture, edges and dark/flat areas vary naturally.",
+       "Missing metadata is common after messaging/social-media upload and is not evidence.",
+       "Localised splicing/copy-move analysis with region matching is provided by Module 04."
+      ],
+      "created_at": "2026-12-31T16:48:45+00:00"
+     }
+    ],
+    "media_info": {
+     "width": 600,
+     "height": 400,
+     "face_detector": "yunet"
+    },
+    "warnings": [
+     "No face >= 48px detected; face-manipulation task not applicable."
+    ],
+    "error": null,
+    "disclaimer": "Advisory indicators for human review. Model scores are uncalibrated and are not proof of authenticity, manipulation, identity or intent.",
+    "processing_ms": 545,
+    "created_at": "2026-12-31T16:48:44+00:00"
+   },
+   {
+    "module": "M04_visual_forensics",
+    "engine_version": "m04-0.1.0",
+    "media_id": "8ea84bdc8453614c",
+    "media_sha256": "8ea84bdc8453614ca5f7bb38ed061bfbf5214e87ab6e65e781c3bedccbcc0485",
+    "media_type": "image",
+    "source_name": "coffee_edited.jpg",
+    "status": "completed",
+    "tasks_requested": [
+     "copy_move",
+     "ela_noise",
+     "jpeg_analysis",
+     "metadata"
+    ],
+    "task_summaries": [
+     {
+      "task": "copy_move",
+      "classification": "copy_move_candidates_found",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "basis": "1 candidate cloned region pair(s) in image; human review required",
+      "model": {
+       "model_id": "classical:sift_self_matching+ransac",
+       "revision": null,
+       "task": "copy_move",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      }
+     },
+     {
+      "task": "ela_noise",
+      "classification": "exploratory_visualization",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "basis": "ELA + noise-level maps for image; for human review, no automatic verdict",
+      "model": {
+       "model_id": "classical:ela+immerkaer_noise",
+       "revision": null,
+       "task": "ela_noise",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      }
+     },
+     {
+      "task": "jpeg_analysis",
+      "classification": "observations",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "basis": "Last JPEG save at estimated quality ~92 (standard libjpeg tables).",
+      "model": {
+       "model_id": "classical:quant_tables+grid+ghosts",
+       "revision": null,
+       "task": "jpeg_analysis",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      }
+     },
+     {
+      "task": "metadata",
+      "classification": "observations",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "basis": "No EXIF metadata (common after messaging/social-media upload; not evidence).",
+      "model": {
+       "model_id": "classical:exif",
+       "revision": null,
+       "task": "metadata",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      }
+     }
+    ],
+    "findings": [
+     {
+      "finding_id": "de32bdc4a102",
+      "module": "M04_visual_forensics",
+      "task": "copy_move",
+      "level": "image",
+      "media_id": "8ea84bdc8453614c",
+      "media_type": "image",
+      "classification": "copy_move_candidate",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "thresholds": {},
+      "predicted_label": null,
+      "raw_scores": {},
+      "frame_index": null,
+      "timestamp_s": null,
+      "time_start_s": null,
+      "time_end_s": null,
+      "track_id": "C1",
+      "region": {
+       "x": 247,
+       "y": 142,
+       "w": 140,
+       "h": 118
+      },
+      "detector_confidence": null,
+      "temporal": null,
+      "explanation": {
+       "method": "sift self-matching (g2NN ratio 0.55) + RANSAC similarity clustering",
+       "keypoints": 2357,
+       "matches": 36,
+       "params": {
+        "ratio": 0.55,
+        "min_dist_px": 36.0,
+        "min_inliers": 8
+       },
+       "source_bbox": [
+        36,
+        262,
+        140,
+        118
+       ],
+       "target_bbox": [
+        247,
+        142,
+        140,
+        118
+       ],
+       "inliers": 36,
+       "shift_px": 241.9,
+       "scale": 1.0,
+       "rotation_deg": 0.0
+      },
+      "model": {
+       "model_id": "classical:sift_self_matching+ransac",
+       "revision": null,
+       "task": "copy_move",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      },
+      "evidence": [
+       {
+        "kind": "copy_move_matches",
+        "path": "8ea84bdc8453614c/copy_move.jpg",
+        "description": "Copy-move keypoint matches, image (green = source, red = target)"
+       }
+      ],
+      "limitations": [
+       "Candidate cloned regions for human review, not proof. Internal synthetic check: 27/28 clones of 120-200 px and 16/28 clones of 50-110 px found; 2/14 untouched photos flagged, both highly repetitive textures (grass, gravel).",
+       "Repeated real structures (tiles, windows, text, foliage) can match; flat regions (sky, walls) have no keypoints and cannot be checked."
+      ],
+      "created_at": "2026-12-31T16:48:45+00:00"
+     },
+     {
+      "finding_id": "3f17a3f0e0f0",
+      "module": "M04_visual_forensics",
+      "task": "ela_noise",
+      "level": "image",
+      "media_id": "8ea84bdc8453614c",
+      "media_type": "image",
+      "classification": "exploratory_visualization",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "thresholds": {},
+      "predicted_label": null,
+      "raw_scores": {},
+      "frame_index": null,
+      "timestamp_s": null,
+      "time_start_s": null,
+      "time_end_s": null,
+      "track_id": null,
+      "region": null,
+      "detector_confidence": null,
+      "temporal": null,
+      "explanation": {
+       "method": "ela+local_noise_level_map (exploratory visualization)",
+       "jpeg_quality_for_ela": 90,
+       "block_px": 16,
+       "analysis_scale": 1.0,
+       "ela_mean": 1.91,
+       "ela_p99": 8.0,
+       "noise_median": 3.001,
+       "noise_ratio_p05_p95": [
+        0.31,
+        15.16
+       ],
+       "share_blocks_noise_2x_off": 0.6324
+      },
+      "model": {
+       "model_id": "classical:ela+immerkaer_noise",
+       "revision": null,
+       "task": "ela_noise",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      },
+      "evidence": [
+       {
+        "kind": "integrity_panel",
+        "path": "8ea84bdc8453614c/ela_noise_panel.jpg",
+        "description": "Input | ELA | noise-level map, image"
+       }
+      ],
+      "limitations": [
+       "Exploratory visualizations for human review; no automatic verdict.",
+       "ELA is most informative for JPEG sources; texture, edges and dark/flat areas vary naturally."
+      ],
+      "created_at": "2026-12-31T16:48:45+00:00"
+     },
+     {
+      "finding_id": "3d99e0e3e766",
+      "module": "M04_visual_forensics",
+      "task": "jpeg_analysis",
+      "level": "image",
+      "media_id": "8ea84bdc8453614c",
+      "media_type": "image",
+      "classification": "observations",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "thresholds": {},
+      "predicted_label": null,
+      "raw_scores": {},
+      "frame_index": null,
+      "timestamp_s": null,
+      "time_start_s": null,
+      "time_end_s": null,
+      "track_id": null,
+      "region": null,
+      "detector_confidence": null,
+      "temporal": null,
+      "explanation": {
+       "quantisation": {
+        "is_jpeg": true,
+        "estimated_quality": 92,
+        "table_match_error": 0.0,
+        "standard_libjpeg_table": true,
+        "tables": 2
+       },
+       "grid": {
+        "grid_offset": [
+         4,
+         5
+        ],
+        "grid_strength": 1.042,
+        "blocking_visible": false,
+        "aligned": false
+       },
+       "ghost_qualities_shown": [
+        50,
+        60,
+        75,
+        85
+       ],
+       "observations": [
+        "Last JPEG save at estimated quality ~92 (standard libjpeg tables)."
+       ]
+      },
+      "model": {
+       "model_id": "classical:quant_tables+grid+ghosts",
+       "revision": null,
+       "task": "jpeg_analysis",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      },
+      "evidence": [
+       {
+        "kind": "jpeg_ghosts",
+        "path": "8ea84bdc8453614c/jpeg_ghosts.jpg",
+        "description": "JPEG ghost maps at q[50, 60, 75, 85] (bright = region matches an earlier save at that quality)"
+       }
+      ],
+      "limitations": [
+       "Observations, not verdicts. Ghost maps are informative only when a region was previously saved at a LOWER quality than the final save; a shifted 8x8 grid also results from ordinary cropping.",
+       "Flat or saturated areas (pure black/white) appear bright in every ghost map; only a region that is bright at ONE quality and dark at the others is meaningful."
+      ],
+      "created_at": "2026-12-31T16:48:45+00:00"
+     },
+     {
+      "finding_id": "7c307db55d28",
+      "module": "M04_visual_forensics",
+      "task": "metadata",
+      "level": "image",
+      "media_id": "8ea84bdc8453614c",
+      "media_type": "image",
+      "classification": "observations",
+      "score": null,
+      "score_type": "forensic_indicator",
+      "thresholds": {},
+      "predicted_label": null,
+      "raw_scores": {},
+      "frame_index": null,
+      "timestamp_s": null,
+      "time_start_s": null,
+      "time_end_s": null,
+      "track_id": null,
+      "region": null,
+      "detector_confidence": null,
+      "temporal": null,
+      "explanation": {
+       "format": "JPEG",
+       "has_exif": false,
+       "notes": [
+        "No EXIF metadata (common after messaging/social-media upload; not evidence)."
+       ]
+      },
+      "model": {
+       "model_id": "classical:exif",
+       "revision": null,
+       "task": "metadata",
+       "license": null,
+       "source_url": null,
+       "backend": "opencv/numpy"
+      },
+      "evidence": [],
+      "limitations": [
+       "Metadata is easily stripped or edited; its absence or presence is a lead, never proof."
+      ],
+      "created_at": "2026-12-31T16:48:45+00:00"
+     }
+    ],
+    "media_info": {
+     "width": 600,
+     "height": 400
+    },
+    "warnings": [
+     "Resampling (resize) detection was evaluated and excluded: it did not separate resized from original images after JPEG compression in our checks."
+    ],
+    "error": null,
+    "disclaimer": "Advisory indicators for human review. Model scores are uncalibrated and are not proof of authenticity, manipulation, identity or intent.",
+    "processing_ms": 247,
+    "created_at": "2026-12-31T16:48:45+00:00"
+   }
+  ],
+  "links": [],
+  "groups": [],
+  "unlinked_finding_ids": [
+   "1838035794c8",
+   "3d99e0e3e766",
+   "3f17a3f0e0f0",
+   "4dfe06d32bf6",
+   "7c307db55d28",
+   "de32bdc4a102",
+   "e6f7b062bf16"
+  ],
+  "disclaimer": "Links are for evidence navigation only. They do not combine engine scores or establish authenticity, identity, intent, causation, or wrongdoing."
+ },
+ "error": null
+}

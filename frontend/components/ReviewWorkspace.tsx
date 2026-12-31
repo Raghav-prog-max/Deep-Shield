@@ -12,6 +12,8 @@ import {
   resolveApiBase,
   setCustomApiBase,
 } from "@/lib/api";
+import SavedExamples from "@/components/SavedExamples";
+import { exampleEvidenceUrl, exampleReportUrl, loadExample, type SavedExample } from "@/lib/examples";
 import type { Finding, JobRecord } from "@/lib/types";
 
 const moduleLabels: Record<string, string> = {
@@ -51,6 +53,11 @@ interface LoadedModelsHealth {
   };
 }
 
+// Round down: a score of 0.9997 must not be shown as "1.000", which reads as certainty.
+function formatScore(score: number) {
+  return (Math.floor(score * 1000) / 1000).toFixed(3);
+}
+
 function formatTime(finding: Finding) {
   const start = finding.time_start_s ?? finding.timestamp_s;
   const end = finding.time_end_s ?? finding.timestamp_s;
@@ -73,7 +80,7 @@ function formatM02TaskLine(label: string, task?: M02TaskHealth): string {
 function describeEngineLive(id: string, health: LoadedModelsHealth | null, online: boolean | null): { lines: string[]; ready: boolean } {
   if (!online || !health) {
     return {
-      lines: [online === false ? "Backend offline — start FastAPI to load model weights" : "Querying backend /api/v1/intelligence/models…"],
+      lines: [online === false ? "Not connected" : "Querying backend /api/v1/intelligence/models…"],
       ready: false,
     };
   }
@@ -129,6 +136,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
   const [file, setFile] = useState<File | null>(null);
   const [zones, setZones] = useState("");
   const [job, setJob] = useState<JobRecord | null>(null);
+  const [example, setExample] = useState<SavedExample | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
@@ -144,6 +152,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
   const [devices, setDevices] = useState<{ deviceId: string; label: string }[]>([]);
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const resultsRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -313,6 +322,19 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
     }
   }
 
+  async function openExample(selected: SavedExample) {
+    setError("");
+    try {
+      const saved = await loadExample(selected.id);
+      setFile(null);
+      setExample(selected);
+      setJob(saved);
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "This saved example could not be loaded.");
+    }
+  }
+
   async function pollJob(jobId: string) {
     for (let attempt = 0; attempt < 900; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -326,6 +348,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
   async function runAnalysisForFile(targetFile: File) {
     setError("");
     setSubmitting(true);
+    setExample(null);
     setJob(null);
     try {
       let isOnline = apiOnline;
@@ -333,9 +356,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
         isOnline = await checkBackend();
       }
       if (!isOnline) {
-        setError(
-          "Backend API is offline. Start FastAPI (uvicorn deep_shield.api.main:app --port 8002) and the worker (python -m deep_shield.jobs.worker), or configure a live backend URL above. Deep Shield does not generate synthetic or mock analysis results."
-        );
+        setError("Live analysis is offline right now, so this file was not analysed. The saved examples above still work.");
         return;
       }
       const created = await createAnalysisJob(targetFile, zones);
@@ -366,6 +387,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0] ?? null;
+    setExample(null);
     setFile(selected);
     setJob(null);
     setError("");
@@ -416,7 +438,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
     if (!result) return null;
     if (flaggedManipFindings.length > 0) {
       const parts = flaggedManipFindings.map((f) => {
-        const sc = f.score !== null ? ` (score ${f.score.toFixed(3)})` : "";
+        const sc = f.score !== null ? ` (score ${formatScore(f.score)})` : "";
         return `${f.task}: ${f.classification.replaceAll("_", " ")}${sc}`;
       });
       const topScore = flaggedManipFindings.find((f) => f.score !== null)?.score;
@@ -424,7 +446,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
         tone: "fake" as const,
         title: "⚠ MANIPULATION / AI-GENERATION INDICATOR FLAGGED — HUMAN REVIEW REQUIRED",
         sub: `Advisory engine findings (scores kept separate): ${parts.join(" · ")}.`,
-        pill: topScore !== undefined && topScore !== null ? `FLAGGED · ${(topScore * 100).toFixed(1)}%` : "INDICATOR FLAGGED",
+        pill: topScore !== undefined && topScore !== null ? `FLAGGED · SCORE ${formatScore(topScore)}` : "INDICATOR FLAGGED",
       };
     }
     if (inconclusiveFindings.length > 0) {
@@ -521,10 +543,10 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
               <a className="nav-switch" href="/review">FULLSCREEN WORKSPACE ↗</a>
             )}
             <span className={`api-pill ${apiOnline ? "online" : apiOnline === false ? "offline" : "checking"}`}>
-              <i />{apiOnline ? "API CONNECTED" : apiOnline === false ? "BACKEND API OFFLINE" : "CHECKING API"}
+              <i />{apiOnline ? "LIVE ANALYSIS ON" : apiOnline === false ? "SAVED EXAMPLES ONLY" : "CHECKING SERVER"}
             </span>
             <span className="cpu-label">
-              {apiOnline ? `${loadedEngineCount}/4 ENGINES READY` : "NO MOCK FALLBACK"}
+              {apiOnline ? `${loadedEngineCount}/4 ENGINES READY` : "NOT CONNECTED"}
             </span>
           </div>
         </header>
@@ -533,43 +555,27 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
           <div className="hero-copy">
             <p className="eyebrow">EVIDENCE-LED MEDIA ANALYSIS</p>
             <h1>Review the signal.<br /><em>Keep the context.</em></h1>
-            <p className="hero-sub">Upload media or capture from a hardware webcam across four independent Computer Vision engines. All outputs come strictly from loaded backend models — never mock or synthetic scores.</p>
+            <p className="hero-sub">Upload media or capture from a hardware webcam across four independent Computer Vision engines. Every score comes from a real model run, and each one is evidence for a human reviewer, not a verdict.</p>
           </div>
           <div className="hero-stamp"><span>UPLOAD + WEBCAM</span><span>·</span><span>SEPARATE SCORES</span></div>
         </section>
 
-        {apiOnline === false && (
-          <form onSubmit={handleConnectCustomUrl} className="verdict-banner inconclusive" style={{ marginBottom: "18px" }}>
-            <div className="verdict-banner-left" style={{ flex: 1 }}>
-              <div className="verdict-banner-title">BACKEND API OFFLINE — REAL MODEL INFERENCE REQUIRED</div>
-              <div className="verdict-banner-sub">
-                Start the local FastAPI backend (<code>uvicorn deep_shield.api.main:app --port 8002</code> +{" "}
-                <code>python -m deep_shield.jobs.worker</code>) or connect to a hosted Deep Shield API URL below. No fake or placeholder scores will be generated.
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-              <input
-                type="url"
-                value={customUrl}
-                onChange={(e) => setCustomUrl(e.target.value)}
-                aria-label="FastAPI Backend URL"
-                placeholder="http://127.0.0.1:8002"
-                style={{
-                  background: "#0a171a",
-                  color: "#e6f5f0",
-                  border: "1px solid #486267",
-                  borderRadius: "3px",
-                  padding: "7px 10px",
-                  font: "10px var(--mono)",
-                  minWidth: "220px",
-                }}
-              />
-              <button type="submit" className="cam-btn accent" style={{ padding: "8px 12px" }}>
-                CONNECT / RETRY
-              </button>
-            </div>
-          </form>
-        )}
+        <section className="example-section" aria-labelledby="examples-title">
+          <h2 id="examples-title">{apiOnline === false ? "Live analysis is offline. Open a finished report instead." : "See a finished report first"}</h2>
+          <p>
+            These three reports were saved from real runs of the engines. We know the true answer for each image, and we kept the mistakes in.
+          </p>
+          <SavedExamples selectedId={example?.id} onSelect={openExample} />
+          {apiOnline === false && (
+            <details className="connect-details">
+              <summary>Developers: connect your own Deep Shield server</summary>
+              <form onSubmit={handleConnectCustomUrl}>
+                <input type="url" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} aria-label="Server address" />
+                <button type="submit" className="cam-btn accent">CONNECT</button>
+              </form>
+            </details>
+          )}
+        </section>
 
         <section className="workspace-grid">
           <aside className="panel intake-panel">
@@ -720,7 +726,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
             </div>
           </aside>
 
-          <section className="panel results-panel" aria-live="polite">
+          <section className="panel results-panel" aria-live="polite" ref={resultsRef}>
             <div className="panel-heading results-heading"><div><p className="eyebrow">ANALYSIS OUTPUT</p><h2>{result ? "Review findings" : "Your review will appear here"}</h2></div>
               {job && <span className={`status-chip ${job.status}`}>{job.status.toUpperCase()}</span>}
             </div>
@@ -729,9 +735,12 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
             {job && !result && job.status !== "failed" && <div className="progress-state"><div className="spinner" /><div><strong>{job.status === "queued" ? "Waiting in queue" : "Engines are analyzing the source"}</strong><p>Job {job.job_id.slice(0, 12)} · Real model inference running on backend.</p></div></div>}
             {job?.status === "failed" && <div className="error-box" role="alert">{job.error || "The analysis job failed. Check the backend logs for details."}</div>}
 
+            {result && example && (
+              <p className="example-note"><strong>Saved example, not a live run.</strong> True answer: {example.truth} {example.outcome}</p>
+            )}
             {result && <>
               <div className="result-meta"><span>MEDIA <b>{result.media_id}</b></span><span>SHA-256 <b>{result.media_sha256.slice(0, 18)}…</b></span>
-                {job && apiOnline && <a className="report-button" href={reportUrl(job.job_id)} target="_blank" rel="noreferrer">DOWNLOAD PDF <span>↓</span></a>}
+                {job && (example || apiOnline) && <a className="report-button" href={example ? exampleReportUrl(example.id) : reportUrl(job.job_id)} target="_blank" rel="noreferrer">DOWNLOAD PDF <span>↓</span></a>}
               </div>
 
               {bannerState && (
@@ -763,7 +772,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
                   <strong>{formatFindingTitle(finding)}</strong>
                   {isManipFlagged(finding) && (
                     <span className="finding-badge fake">
-                      FLAGGED · {finding.score !== null ? `${(finding.score * 100).toFixed(1)}%` : "REVIEW"}
+                      FLAGGED · {finding.score !== null ? `SCORE ${formatScore(finding.score)}` : "REVIEW"}
                     </span>
                   )}
                   {isNoManipIndicated(finding) && (
@@ -774,7 +783,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
                   <span className="finding-task">{finding.task}</span>
                 </div>
                 <div className="finding-bottom">
-                  <span>{finding.score_type.replaceAll("_", " ")}{finding.score === null ? "" : ` · ${finding.score.toFixed(3)}`}</span>
+                  <span>{finding.score_type.replaceAll("_", " ")}{finding.score === null ? "" : ` · ${formatScore(finding.score)}`}</span>
                   {finding.thresholds?.low !== undefined && finding.thresholds?.high !== undefined && (
                     <span>thr {finding.thresholds.low}/{finding.thresholds.high}</span>
                   )}
@@ -787,7 +796,7 @@ export default function ReviewWorkspace({ standalone = false }: { standalone?: b
                   </p>
                 )}
                 {!!finding.evidence.length && <div className="evidence-links">{finding.evidence.map((evidence) => {
-                  const url = evidenceUrl(finding.module, evidence.path);
+                  const url = example ? exampleEvidenceUrl(example.id, finding.module, evidence.path) : evidenceUrl(finding.module, evidence.path);
                   return url ? <a key={evidence.path} href={url} target="_blank" rel="noreferrer">{evidence.kind.replaceAll("_", " ")} ↗</a> : null;
                 })}</div>}
               </article>) : <p className="muted-line">No findings were returned.</p>}</div>
