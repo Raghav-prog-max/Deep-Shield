@@ -61,3 +61,15 @@
 }
 
 .video { display: block; width: 100%; max-height: 70vh; border-radius: var(--corner-large); background: var(--label); }
+.lanes { position: relative; display: grid; gap: var(--space); }
+.lane > span { display: block; font-size: var(--text-small); color: var(--soft); }
+.track { position: relative; height: var(--touch); border-radius: var(--corner); background: var(--pill); }
+.track button { position: absolute; inset-block: 0; min-width: 14px; padding: 0; border: 2px solid var(--flag); border-radius: var(--corner); background: color-mix(in oklab, var(--flag) 30%, transparent); cursor: pointer; }
+.track button[data-tone="unsure"] { border-color: var(--unsure); background: color-mix(in oklab, var(--unsure) 30%, transparent); }
+.track button[aria-pressed="true"] { border-color: var(--ink); background: color-mix(in oklab, var(--flag) 65%, transparent); }
+.playhead { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.times { display: flex; justify-content: space-between; margin: 0; font-size: var(--text-small); color: var(--soft); }
+.moment { display: grid; gap: var(--space); padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.moment p { margin: 0; }
+.moment img { display: block; max-width: 100%; max-height: 50vh; border-radius: var(--corner); }
+.video[hidden] { display: none; }

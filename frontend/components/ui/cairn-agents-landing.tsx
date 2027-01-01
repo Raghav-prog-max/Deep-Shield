@@ -2063,7 +2063,7 @@ export default function CairnAgentsLanding({
 
         // section headings brighten word by word as they scroll in
         ;(Array.from(r.querySelectorAll("[data-scrub]")) as HTMLElement[]).forEach((h) => {
-          gsap.fromTo(h.querySelectorAll("[data-word]"), { opacity: 0.13 }, { opacity: 1, stagger: 0.12, ease: "none", scrollTrigger: { trigger: h, start: "top 85%", end: "top 40%", scrub: true } })
+          gsap.fromTo(h.querySelectorAll("[data-word]"), { opacity: 0.45 }, { opacity: 1, stagger: 0.12, ease: "none", scrollTrigger: { trigger: h, start: "top 85%", end: "top 40%", scrub: true } })
         })
 
         // everything else rises in once
