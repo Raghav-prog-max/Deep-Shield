@@ -18,13 +18,17 @@ from reportlab.platypus import (
 )
 
 from deep_shield.intelligence.schema import IntelligenceResult
+from deep_shield.jobs.store import Decision
+
+_VERDICTS = {"edited": "Edited", "not_edited": "Not edited", "needs_more_checks": "Needs more checks"}
 
 
 def _text(value: object | None) -> str:
     return escape("" if value is None else str(value)).replace("\n", "<br/>")
 
 
-def render_analysis_report(result: IntelligenceResult, job_id: str) -> bytes:
+def render_analysis_report(result: IntelligenceResult, job_id: str, decision: Decision | None = None,
+                           note: str | None = None) -> bytes:
     buffer = BytesIO()
     document = SimpleDocTemplate(
         buffer, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
@@ -47,8 +51,19 @@ def render_analysis_report(result: IntelligenceResult, job_id: str) -> bytes:
         Paragraph(f"SHA-256: {_text(result.media_sha256)}", small),
         Paragraph(f"Source: {_text(result.module_results[0].source_name if result.module_results else '')}", body),
         Spacer(1, 4 * mm),
-        Paragraph("Module summary", section),
+        Paragraph("Reviewer's decision", section),
     ]
+    if decision:
+        story.extend([
+            Paragraph(f"<b>{_VERDICTS[decision.verdict]}</b>", body),
+            Paragraph(f"Reason: {_text(decision.reason)}", body),
+            Paragraph(f"Recorded by a person at {_text(decision.decided_at)}. Deep Shield did not make this decision.", small),
+        ])
+    else:
+        story.append(Paragraph("No decision has been recorded.", body))
+    story.extend([Spacer(1, 4 * mm), Paragraph("Module summary", section)])
+    if note:
+        story.append(Paragraph(_text(note), body))
 
     summary_rows = [["Module", "Status", "Findings", "Tasks"]]
     for module in result.module_results:

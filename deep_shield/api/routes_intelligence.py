@@ -5,12 +5,16 @@ import re
 import secrets
 import tempfile
 import uuid
+from datetime import datetime, timezone
 from io import BytesIO
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from deep_shield.api import uploads
+from deep_shield.api.checks import CHECKS, parse_checks, select_checks
 from deep_shield.api.routes_deepfake import get_engine as get_m02_engine
 from deep_shield.api.routes_forensics import get_engine as get_m04_engine
 from deep_shield.api.routes_threat import get_engine as get_m01_engine
@@ -19,6 +23,7 @@ from deep_shield.engines.deepfake.media import MediaError, media_kind
 from deep_shield.intelligence import IntelligenceResult, LinkRequest, link_module_results
 from deep_shield.engines.threat.config import parse_zones
 from deep_shield.jobs import AnalysisJobStore, JobRecord
+from deep_shield.jobs.store import Decision
 from deep_shield.reporting import render_analysis_report
 
 router = APIRouter(prefix="/api/v1/intelligence", tags=["Cross-module Intelligence"])
@@ -70,10 +75,12 @@ def analyze_all(
 def create_job(
     file: UploadFile = File(...),
     zones: str = Form("", description="Optional normalized polygons used by M01 and M03."),
+    checks: str = Form("", description="Comma-separated names from GET /checks. Empty runs the defaults."),
 ):
     """Queue analysis and return a job ID for status/result polling."""
     try:
         parsed_zones = parse_zones(zones or None)
+        chosen = parse_checks(checks)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     store = AnalysisJobStore()
@@ -86,10 +93,21 @@ def create_job(
     job_id = uuid.uuid4().hex
     source_path, filename = uploads.save_upload(file, destination, job_id)
     try:
-        return store.create(job_id, filename, source_path, [zone.model_dump() for zone in parsed_zones])
+        names = select_checks(chosen, media_kind(source_path))
+        return store.create(job_id, filename, source_path, [zone.model_dump() for zone in parsed_zones], names)
+    except ValueError as exc:
+        source_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception:
         source_path.unlink(missing_ok=True)
         raise
+
+
+@router.get("/checks")
+def list_checks():
+    """The checks a job can run, in the order they run."""
+    return [{"name": name, "media": check.media, "default_for": check.default_for}
+            for name, check in CHECKS.items()]
 
 
 @router.get("/limits")
@@ -134,12 +152,37 @@ def get_job_report(job_id: str):
         raise HTTPException(404, "Analysis job not found")
     if job.result is None:
         raise HTTPException(409, f"Job is {job.status}; report is not available yet")
-    content = render_analysis_report(job.result, job.job_id)
+    content = render_analysis_report(job.result, job.job_id, decision=job.decision, note=job.error)
     return StreamingResponse(
         BytesIO(content),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="deep-shield-{job.job_id}.pdf"'},
     )
+
+
+class DecisionInput(BaseModel):
+    verdict: Literal["edited", "not_edited", "needs_more_checks"]
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@router.put("/jobs/{job_id}/decision", response_model=Decision)
+def save_decision(job_id: str, decision: DecisionInput):
+    """Record what the reviewer decided. It replaces an earlier decision and appears in the PDF."""
+    if not _JOB_ID.fullmatch(job_id):
+        raise HTTPException(400, "Invalid job ID")
+    reason = decision.reason.strip()
+    if not reason:
+        raise HTTPException(422, "Give a reason for the decision")
+    store = AnalysisJobStore()
+    job = store.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Analysis job not found")
+    if job.result is None:
+        raise HTTPException(409, f"Job is {job.status}; there is no result to decide on yet")
+    saved = Decision(verdict=decision.verdict, reason=reason,
+                     decided_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    store.save_decision(job_id, saved)
+    return saved
 
 
 @router.delete("/jobs/{job_id}")

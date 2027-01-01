@@ -10,9 +10,11 @@ import uuid
 from pathlib import Path
 
 from deep_shield.api import uploads
-from deep_shield.api.routes_intelligence import _analyze_path
+from deep_shield.api.checks import merge_by_module, run_checks, select_checks
+from deep_shield.engines.deepfake.media import media_kind
 from deep_shield.engines.threat.config import parse_zones
-from deep_shield.jobs.store import AnalysisJobStore
+from deep_shield.intelligence import link_module_results
+from deep_shield.jobs.store import AnalysisJobStore, QueuedJob
 
 logging.basicConfig(level=os.getenv("DEEPSHIELD_LOG_LEVEL", "INFO"))
 logger = logging.getLogger("deep_shield.worker")
@@ -24,6 +26,22 @@ def _keep_lease(store: AnalysisJobStore, job_id: str, worker_id: str, every_seco
         if not store.heartbeat(job_id, worker_id):
             logger.warning("Lost lease for job %s", job_id)
             return
+
+
+def process(store: AnalysisJobStore, job: QueuedJob, worker_id: str) -> bool:
+    """Run one job's checks, publishing each result as it arrives. True if this worker finished the job."""
+    kind = media_kind(job.upload_path)
+    checks = run_checks(
+        job.upload_path, job.source_name, parse_zones(job.zones), kind, select_checks(job.checks, kind),
+        on_change=lambda current: store.save_checks(job.job_id, worker_id, current))
+    failed = [check.name for check in checks if check.status == "failed"]
+    status = "failed" if len(failed) == len(checks) else "partial" if failed else "completed"
+    modules = merge_by_module([result for check in checks for result in check.results])
+    result = link_module_results(modules) if modules else None
+    logger.info("Finished job %s with status %s", job.job_id, status)
+    return store.finish(
+        job.job_id, worker_id, status=status, media_id=result.media_id if result else None, result=result,
+        error=f"Could not run: {', '.join(failed)}" if failed else None)
 
 
 def run() -> None:
@@ -59,14 +77,7 @@ def run() -> None:
         heartbeat.start()
         completed_while_owned = False
         try:
-            result = _analyze_path(job.upload_path, job.source_name, parse_zones(job.zones))
-            failures = sum(item.status == "failed" for item in result.module_results)
-            status = "failed" if failures == len(result.module_results) else (
-                "partial" if failures else "completed")
-            completed_while_owned = store.finish(
-                job.job_id, worker_id, status=status, media_id=result.media_id, result=result)
-            logger.info("Finished job %s with status %s (lease held: %s)", job.job_id, status,
-                        completed_while_owned)
+            completed_while_owned = process(store, job, worker_id)
         except Exception as exc:  # persist unexpected failures for polling clients
             logger.exception("Job %s failed", job.job_id)
             completed_while_owned = store.finish(
