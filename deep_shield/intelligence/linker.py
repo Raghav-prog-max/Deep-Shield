@@ -109,8 +109,8 @@ def _groups(links: list[FindingLink], findings: list[Finding]) -> list[FindingGr
 
 
 def link_module_results(module_results: list[ModuleResult]) -> IntelligenceResult:
-    if len(module_results) < 2 or len(module_results) > 4:
-        raise ValueError("Provide results from two to four modules.")
+    if not 1 <= len(module_results) <= 4:      # one module is valid: a reviewer may choose a single check
+        raise ValueError("Provide results from one to four modules.")
     modules = [result.module for result in module_results]
     if len(set(modules)) != len(modules):
         raise ValueError("Each module may appear only once in a link request.")

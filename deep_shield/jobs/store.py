@@ -12,8 +12,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from deep_shield.common.schema import ModuleResult
 from deep_shield.intelligence.schema import IntelligenceResult
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +31,20 @@ def _database_path() -> Path:
     return value if value.is_absolute() else (ROOT / value).resolve()
 
 
+class JobCheck(BaseModel):
+    """One check in a job. ``results`` is filled while the job runs, then moves to ``JobRecord.result``."""
+    name: str
+    status: Literal["waiting", "running", "done", "failed"] = "waiting"
+    results: list[ModuleResult] = Field(default_factory=list)
+
+
+class Decision(BaseModel):
+    """What the human reviewer decided. The engines never set this."""
+    verdict: Literal["edited", "not_edited", "needs_more_checks"]
+    reason: str
+    decided_at: str
+
+
 class JobRecord(BaseModel):
     job_id: str
     status: Literal["queued", "running", "completed", "partial", "failed"]
@@ -39,6 +54,8 @@ class JobRecord(BaseModel):
     media_id: str | None = None
     result: IntelligenceResult | None = None
     error: str | None = None
+    checks: list[JobCheck] = Field(default_factory=list)
+    decision: Decision | None = None
 
 
 class QueuedJob(BaseModel):
@@ -46,7 +63,12 @@ class QueuedJob(BaseModel):
     source_name: str
     upload_path: Path
     zones: list[dict]
+    checks: list[str]
     attempts: int
+
+
+def _dump(checks: list[JobCheck]) -> str:
+    return json.dumps([check.model_dump(mode="json") for check in checks])
 
 
 class AnalysisJobStore:
@@ -76,7 +98,9 @@ class AnalysisJobStore:
                         zones_json TEXT NOT NULL DEFAULT '[]',
                         attempts INTEGER NOT NULL DEFAULT 0,
                         claimed_by TEXT,
-                        heartbeat_at TEXT
+                        heartbeat_at TEXT,
+                        checks_json TEXT NOT NULL DEFAULT '[]',
+                        decision_json TEXT
                     )""")
                     columns = {row[1] for row in conn.execute("PRAGMA table_info(analysis_jobs)")}
                     for name, definition in (
@@ -85,6 +109,8 @@ class AnalysisJobStore:
                         ("attempts", "INTEGER NOT NULL DEFAULT 0"),
                         ("claimed_by", "TEXT"),
                         ("heartbeat_at", "TEXT"),
+                        ("checks_json", "TEXT NOT NULL DEFAULT '[]'"),
+                        ("decision_json", "TEXT"),
                     ):
                         if name not in columns:
                             conn.execute(f"ALTER TABLE analysis_jobs ADD COLUMN {name} {definition}")
@@ -105,17 +131,19 @@ class AnalysisJobStore:
         finally:
             conn.close()
 
-    def create(self, job_id: str, source_name: str, upload_path: Path, zones: list[dict]) -> JobRecord:
+    def create(self, job_id: str, source_name: str, upload_path: Path, zones: list[dict],
+               checks: list[str] | None = None) -> JobRecord:
         now = _timestamp()
+        waiting = [JobCheck(name=name) for name in checks or []]
         with self._connection() as conn:
             conn.execute(
                 """INSERT INTO analysis_jobs
-                   (job_id,status,source_name,created_at,updated_at,upload_path,zones_json)
-                   VALUES(?,?,?,?,?,?,?)""",
-                (job_id, "queued", source_name, now, now, str(upload_path), json.dumps(zones)),
+                   (job_id,status,source_name,created_at,updated_at,upload_path,zones_json,checks_json)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (job_id, "queued", source_name, now, now, str(upload_path), json.dumps(zones), _dump(waiting)),
             )
         return JobRecord(job_id=job_id, status="queued", source_name=source_name,
-                         created_at=now, updated_at=now)
+                         created_at=now, updated_at=now, checks=waiting)
 
     def claim_next(self, worker_id: str, lease_seconds: int = 90, max_attempts: int = 3) -> QueuedJob | None:
         now = datetime.now(timezone.utc)
@@ -151,6 +179,7 @@ class AnalysisJobStore:
             )
             return QueuedJob(job_id=row["job_id"], source_name=row["source_name"],
                              upload_path=Path(row["upload_path"]), zones=json.loads(row["zones_json"] or "[]"),
+                             checks=[item["name"] for item in json.loads(row["checks_json"])],
                              attempts=attempts)
 
     def heartbeat(self, job_id: str, worker_id: str) -> bool:
@@ -161,6 +190,21 @@ class AnalysisJobStore:
                 (now, now, job_id, worker_id),
             ).rowcount
         return changed == 1
+
+    def save_checks(self, job_id: str, worker_id: str, checks: list[JobCheck]) -> bool:
+        """Publish progress and the results so far. Only the worker that holds the job may do this."""
+        with self._connection() as conn:
+            changed = conn.execute(
+                "UPDATE analysis_jobs SET checks_json=? WHERE job_id=? AND status='running' AND claimed_by=?",
+                (_dump(checks), job_id, worker_id),
+            ).rowcount
+        return changed == 1
+
+    def save_decision(self, job_id: str, decision: Decision) -> None:
+        """updated_at stays as it is, so a decision does not postpone automatic deletion."""
+        with self._connection() as conn:
+            conn.execute("UPDATE analysis_jobs SET decision_json=? WHERE job_id=?",
+                         (decision.model_dump_json(), job_id))
 
     def finish(
         self,
@@ -209,6 +253,10 @@ class AnalysisJobStore:
             job_id=row["job_id"], status=row["status"], source_name=row["source_name"],
             created_at=row["created_at"], updated_at=row["updated_at"],
             media_id=row["media_id"], result=result, error=row["error"],
+            # The full result already holds everything, so do not send each finding twice.
+            checks=[JobCheck(name=item["name"], status=item["status"], results=[] if result else item["results"])
+                    for item in json.loads(row["checks_json"])],
+            decision=Decision.model_validate_json(row["decision_json"]) if row["decision_json"] else None,
         )
 
     def delete(self, job_id: str, evidence_root: Path | None = None) -> bool:
