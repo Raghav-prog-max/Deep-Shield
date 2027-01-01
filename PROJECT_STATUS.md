@@ -1,5 +1,7 @@
 # Deep Shield - Project Status
 
+> This is an older record. For current results and the commands behind them, see the [README](README.md).
+
 **Reviewed:** 2026-11-19
 **Repository:** [Raghav-prog-max/Deep-Shield](https://github.com/Raghav-prog-max/Deep-Shield)
 **Reviewed commit:** `6206fd990feb0fc35dd6311a278c8acd31bb19a1` (`main`)

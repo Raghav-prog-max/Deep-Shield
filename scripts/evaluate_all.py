@@ -23,6 +23,7 @@ import argparse
 import json
 import shutil
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -371,7 +372,7 @@ def _diverse_real_photos(split: str) -> list[Path]:
     return paths
 
 
-def evaluate_m04(tmp_dir: Path) -> dict:
+def evaluate_m04(tmp_dir: Path, save: bool = True) -> dict:
     """Calibrate M04 SIFT+RANSAC on diverse REAL calibration photos, then test once on diverse REAL held-out photos."""
     cal_photos = _diverse_real_photos("calibration")
     test_photos = _diverse_real_photos("test")
@@ -465,28 +466,29 @@ def evaluate_m04(tmp_dir: Path) -> dict:
 
     # Persist real calibrated parameters & benchmark metrics into models/m04_forensics_params.json
     params_file = ROOT / "models" / "m04_forensics_params.json"
-    params_file.write_text(json.dumps({
-        "module": "M04_visual_forensics",
-        "version": "m04-0.2.0",
-        "calibrated_at": datetime.now().strftime("%Y-%m-%d"),
-        "parameters": {
-            "sift_ratio_threshold": best_cfg["ratio"],
-            "min_keypoint_distance_px": int(best_cfg["min_dist"]),
-            "ransac_min_inliers": int(best_cfg["min_inliers"]),
-            "sift_contrast_threshold": best_cfg["contrast"],
-            "ela_jpeg_quality": 90,
-            "noise_block_size_px": 16,
-            "video_keyframes": 3,
-        },
-        "benchmark_metrics": {
-            "diverse_real_photos_tested": n_test,
-            "copy_move_recall_120_175px": recall,
-            "mean_bbox_iou": mean_iou,
-            "mean_bbox_dice": mean_dice,
-            "untouched_false_alarm_rate": far,
-            "jpeg_quality_exact_match_rate": round(exact_q / len(qualities), 4),
-        },
-    }, indent=2))
+    if save:
+        params_file.write_text(json.dumps({
+            "module": "M04_visual_forensics",
+            "version": "m04-0.2.0",
+            "calibrated_at": datetime.now().strftime("%Y-%m-%d"),
+            "parameters": {
+                "sift_ratio_threshold": best_cfg["ratio"],
+                "min_keypoint_distance_px": int(best_cfg["min_dist"]),
+                "ransac_min_inliers": int(best_cfg["min_inliers"]),
+                "sift_contrast_threshold": best_cfg["contrast"],
+                "ela_jpeg_quality": 90,
+                "noise_block_size_px": 16,
+                "video_keyframes": 3,
+            },
+            "benchmark_metrics": {
+                "diverse_real_photos_tested": n_test,
+                "copy_move_recall_120_175px": recall,
+                "mean_bbox_iou": mean_iou,
+                "mean_bbox_dice": mean_dice,
+                "untouched_false_alarm_rate": far,
+                "jpeg_quality_exact_match_rate": round(exact_q / len(qualities), 4),
+            },
+        }, indent=2))
 
     return {
         "calibration_sweep": sweep,
@@ -646,8 +648,16 @@ def render_markdown(summary: dict) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--copied-areas", action="store_true", help="only test the copied-area check; changes no file")
     ap.add_argument("--out", default="reports")
     a = ap.parse_args()
+    if a.copied_areas:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            result = evaluate_m04(Path(folder), save=False)
+        found, clean = result["copy_move_large_120_175px"], result["untouched_photos_false_alarms"]
+        print(f"Copied areas found: {found['detected']} of {found['n']}")
+        print(f"Untouched photos wrongly flagged: {clean['false_positives']} of {clean['n']}")
+        return 0
 
     out_dir = ROOT / a.out
     out_dir.mkdir(parents=True, exist_ok=True)
