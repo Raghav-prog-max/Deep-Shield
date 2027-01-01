@@ -11,6 +11,8 @@ export type ModelInfo = {
   backend?: string | null;
 };
 
+export type Box = { x: number; y: number; w: number; h: number };
+
 export type Finding = {
   finding_id: string;
   module: string;
@@ -24,6 +26,9 @@ export type Finding = {
   time_start_s: number | null;
   time_end_s: number | null;
   track_id: string | null;
+  region?: Box | null;
+  temporal?: { segments_above_high: { start_s: number; end_s: number }[] } | null;
+  explanation?: Record<string, unknown> | null;
   model?: ModelInfo | null;
   evidence: EvidenceRef[];
   limitations: string[];
@@ -39,6 +44,9 @@ export type TaskSummary = {
 
 export type ModuleResult = {
   module: string;
+  engine_version: string;
+  media_type: "image" | "video";
+  media_info: { width?: number; height?: number; duration_s?: number };
   status: string;
   findings: Finding[];
   task_summaries: TaskSummary[];
@@ -71,6 +79,11 @@ export type IntelligenceResult = {
   disclaimer: string;
 };
 
+export type JobCheck = { name: string; status: "waiting" | "running" | "done" | "failed"; results: ModuleResult[] };
+
+export type Verdict = "edited" | "not_edited" | "needs_more_checks";
+export type Decision = { verdict: Verdict; reason: string; decided_at: string };
+
 export type JobRecord = {
   job_id: string;
   status: "queued" | "running" | "completed" | "partial" | "failed";
@@ -79,5 +92,7 @@ export type JobRecord = {
   updated_at: string;
   media_id: string | null;
   result: IntelligenceResult | null;
+  checks?: JobCheck[];
+  decision?: Decision | null;
   error: string | null;
 };

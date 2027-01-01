@@ -1,0 +1,9 @@
+.intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: calc(var(--space) * 3); margin-bottom: calc(var(--space) * 3); }
+.intro > div { flex: 1 1 24rem; }
+.intro h1 { margin: 0 0 var(--space); font-size: var(--text-title); line-height: 1.15; }
+.intro p { max-width: 68ch; margin: 0; }
+.intro nav { display: flex; gap: var(--space); }
+.intro nav a { width: 7rem; color: var(--ink); font-size: var(--text-small); text-decoration: none; }
+.intro nav img { display: block; width: 100%; height: 4.5rem; margin-bottom: .25rem; object-fit: cover; border-radius: var(--corner); }
+.intro nav a[aria-current] { font-weight: 700; }
+.intro nav a[aria-current] img { outline: 3px solid var(--ink); }

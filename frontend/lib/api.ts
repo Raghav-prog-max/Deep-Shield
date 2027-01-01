@@ -1,4 +1,4 @@
-import type { JobRecord } from "@/lib/types";
+import type { Decision, JobRecord, Verdict } from "@/lib/types";
 
 // Set at build time. Without it we try the same origin, and a local API when the page itself is local.
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
@@ -84,6 +84,15 @@ export async function getJob(jobId: string): Promise<JobRecord> {
     cache: "no-store",
   });
   return readJson<JobRecord>(response);
+}
+
+export async function saveDecision(jobId: string, verdict: Verdict, reason: string): Promise<Decision> {
+  const response = await fetch(`${activeApiBase}/api/v1/intelligence/jobs/${encodeURIComponent(jobId)}/decision`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ verdict, reason }),
+  });
+  return readJson<Decision>(response);
 }
 
 export function reportUrl(jobId: string): string {

@@ -4,12 +4,12 @@ import type { JobRecord } from "@/lib/types";
 export type SavedExample = { id: string; title: string; truth: string; outcome: string };
 
 export const SAVED_EXAMPLES: SavedExample[] = [
-  { id: "generated-face", title: "Computer-generated face", truth: "StyleGAN2 output. This person does not exist.",
-    outcome: "Correct: flagged as a manipulated face and as AI-generated." },
-  { id: "edited-photo", title: "Edited photo", truth: "A real photo. We copied one patch of it onto the table.",
-    outcome: "Mixed: the copied patch was found, but the photo was also wrongly flagged as AI-generated." },
-  { id: "untouched-photo", title: "Untouched photo", truth: "A real photo of a cat, with no edits.",
-    outcome: "Wrong: flagged as AI-generated. This is why a person must review every result." },
+  { id: "edited-photo", title: "Edited photo", truth: "a real photo, with one area copied onto the table by us.",
+    outcome: "it found the copied area, but it was wrong to call the photo AI-generated." },
+  { id: "generated-face", title: "Generated face", truth: "a computer made this face. The person does not exist.",
+    outcome: "it was right in both checks." },
+  { id: "untouched-photo", title: "Untouched photo", truth: "a real photo of a cat, with no edits.",
+    outcome: "it was wrong to call the photo AI-generated. This is why a person must decide." },
 ];
 
 const folder = (id: string) => `/examples/${id}`;
