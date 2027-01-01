@@ -1,6 +1,6 @@
 import type { JobRecord } from "@/lib/types";
 
-// Default configured base; automatically checks same-origin and local FastAPI (127.0.0.1:8002).
+// Set at build time. Without it we try the same origin, and a local API when the page itself is local.
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
 
 let activeApiBase: string = API_BASE;
@@ -20,8 +20,8 @@ export async function resolveApiBase(preferredBase?: string): Promise<{ online: 
         preferredBase !== undefined ? preferredBase.trim().replace(/\/$/, "") : null,
         API_BASE,
         "",
-        "http://127.0.0.1:8002",
-        "http://localhost:8002",
+        // Never probe a visitor's own machine from the public site.
+        ...(["localhost", "127.0.0.1"].includes(window.location.hostname) ? ["http://127.0.0.1:8002"] : []),
       ].filter((v): v is string => v !== null)
     )
   );
