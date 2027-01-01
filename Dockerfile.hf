@@ -1,6 +1,5 @@
-# HuggingFace Spaces Docker SDK Dockerfile (free 16 GB RAM CPU container, port 7860)
-# Deploy by creating a Docker Space and pointing it at this repo / Dockerfile.hf,
-# then set NEXT_PUBLIC_API_BASE_URL=https://<your-space>.hf.space in Vercel.
+# The small public server: photos only, models baked in at build time, port 7860.
+# Runs on any Docker host. See DEPLOYMENT.md for memory needs and hosting options.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -8,6 +7,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     DEEPSHIELD_DEVICE=cpu \
     DEEPSHIELD_M02_BACKEND=hf \
+    DEEPSHIELD_IMAGE_ONLY=1 \
+    DEEPSHIELD_MAX_UPLOAD_MB=10 \
+    DEEPSHIELD_TRUST_PROXY=1 \
     PORT=7860 \
     HOME=/home/user
 
