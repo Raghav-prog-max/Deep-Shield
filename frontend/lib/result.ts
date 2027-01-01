@@ -5,6 +5,8 @@ import type { Box, Finding, ModuleResult } from "@/lib/types";
 
 export type Area = { id: string; task: string; label: string; box: Box };
 export type Evidence = { kind: string; label: string; module: string; path: string };
+/** A stretch of a video worth looking at. Overlapping findings of one check become one moment. */
+export type Moment = { task: string; name: string; start: number; end: number; count: number; wording: Wording; frame: { module: string; path: string } | null };
 export type Check = {
   task: string;
   name: string;
@@ -21,11 +23,14 @@ export type ResultView = {
   checks: Check[];
   maps: Evidence[];
   evidence: Evidence[];
+  moments: Moment[];
+  duration: number;
 };
 
 // These tasks only make pictures or file notes for a person to read, so they are not listed as checks.
 const EVIDENCE_ONLY = ["image_manipulation", "ela_noise", "frequency_analysis", "jpeg_analysis", "metadata"];
 const WRONG_MEDIA = ["not_applicable_image", "not_applicable_video_input"];
+const TONES = ["flag", "unsure", "none"];      // what needs a look comes first
 const ORDER = ["copy_move", "face_manipulation", "synthetic_image"];
 // Pictures with the same shape as the photo, so they can be laid over it.
 const MAPS: Record<string, string> = { ela_map: "Edit map", noise_map: "Noise map" };
@@ -35,7 +40,7 @@ export const formatScore = (score: number) => (Math.floor(score * 1000) / 1000).
 
 export function readResult(modules: ModuleResult[]): ResultView {
   const rank = (task: string) => (ORDER.includes(task) ? ORDER.indexOf(task) : ORDER.length);
-  const checks = modules
+  const checks = withoutRepeats(modules)
     .flatMap((module) => module.task_summaries
       .filter((summary) => !EVIDENCE_ONLY.includes(summary.task) && !WRONG_MEDIA.includes(summary.classification))
       .map((summary) => {
@@ -49,7 +54,7 @@ export function readResult(modules: ModuleResult[]): ResultView {
           areas: module.media_type === "image" ? findings.flatMap(areasOf) : [],
         };
       }))
-    .sort((a, b) => rank(a.task) - rank(b.task));
+    .sort((a, b) => TONES.indexOf(a.wording.tone) - TONES.indexOf(b.wording.tone) || rank(a.task) - rank(b.task));
 
   const evidence = new Map<string, Evidence>();
   for (const finding of modules.flatMap((module) => module.findings)) {
@@ -61,15 +66,60 @@ export function readResult(modules: ModuleResult[]): ResultView {
   }
   const all = [...evidence.values()];
   const size = modules.find((module) => module.media_info.width)?.media_info;
+  const kind = modules[0]?.media_type ?? "image";
   return {
-    kind: modules[0]?.media_type ?? "image",
+    kind,
     width: size?.width ?? 0,
     height: size?.height ?? 0,
     headline: headline(checks),
     checks,
     maps: all.filter((item) => MAPS[item.kind]).map((item) => ({ ...item, label: MAPS[item.kind] })),
     evidence: all,
+    moments: kind === "video" ? readMoments(modules) : [],
+    duration: modules.find((module) => module.media_info.duration_s)?.media_info.duration_s ?? 0,
   };
+}
+
+/** Two engines look for zone events. Show the video-event engine's answer, unless only the other one found something. */
+function withoutRepeats(modules: ModuleResult[]): ModuleResult[] {
+  const events = modules.find((module) => module.module.startsWith("M03"));
+  if (!events) return modules;
+  const sameQuestion: Record<string, string> = { zone_entry: "entry_exit", loitering: "loitering" };
+  const isFound = (value: string) => describeResult(value).tone === "flag";
+  return modules.map((module) => !module.module.startsWith("M01") ? module : {
+    ...module,
+    task_summaries: module.task_summaries.filter((summary) => {
+      const other = events.task_summaries.find((item) => item.task === sameQuestion[summary.task]);
+      return !other || (isFound(summary.classification) && !isFound(other.classification));
+    }),
+  });
+}
+
+function readMoments(modules: ModuleResult[]): Moment[] {
+  const single = withoutRepeats(modules).flatMap((module) => {
+    const shown = new Set(module.task_summaries.map((summary) => summary.task));
+    return module.findings.filter((finding) => shown.has(finding.task)).flatMap((finding): Moment[] => {
+      const wording = describeResult(finding.classification);
+      if (wording.tone === "none") return [];
+      const spans = finding.temporal?.segments_above_high.map((part) => [part.start_s, part.end_s])
+        ?? [[finding.time_start_s ?? finding.timestamp_s, finding.time_end_s ?? finding.timestamp_s]];
+      const picture = finding.evidence.find((item) => /\.(jpe?g|png)$/i.test(item.path));
+      return spans.flatMap(([start, end]) => start === null || end === null ? [] : [{
+        task: finding.task, name: describeTask(finding.task).name, start, end, count: 1, wording,
+        frame: picture ? { module: finding.module, path: picture.path } : null,
+      }]);
+    });
+  }).sort((a, b) => a.start - b.start);
+
+  const merged: Moment[] = [];
+  for (const moment of single) {
+    const open = merged.find((item) => item.task === moment.task && item.wording.text === moment.wording.text && moment.start <= item.end);
+    if (open) {
+      open.end = Math.max(open.end, moment.end);
+      open.count += 1;
+    } else merged.push({ ...moment });
+  }
+  return merged;
 }
 
 function areasOf(finding: Finding): Area[] {
