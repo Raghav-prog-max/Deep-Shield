@@ -6,14 +6,16 @@
 from contextlib import asynccontextmanager
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from deep_shield.api.routes_deepfake import get_engine, router as m02_router
 from deep_shield.api.routes_forensics import get_engine as get_m04_engine, router as m04_router
 from deep_shield.api.routes_intelligence import router as intelligence_router
 from deep_shield.api.routes_threat import get_engine as get_m01_engine, router as m01_router
 from deep_shield.api.routes_video_events import get_engine as get_m03_engine, router as m03_router
+from deep_shield.api.uploads import max_upload_mb
 
 
 @asynccontextmanager
@@ -37,6 +39,21 @@ _cors_origins = [
     if o.strip()
 ]
 app = FastAPI(title="DEEP SHIELD — Modules 01–04 API", version="0.4.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def reject_oversized_body(request: Request, call_next):
+    """FastAPI stores the whole body before a route runs, so refuse large requests by header first."""
+    if request.method == "POST":
+        length = request.headers.get("content-length", "")
+        if not length.isdigit():
+            return JSONResponse({"detail": "Content-Length header required"}, status_code=411)
+        if int(length) > (max_upload_mb() + 1) << 20:      # 1 MB spare for the form fields
+            return JSONResponse({"detail": f"File exceeds {max_upload_mb()} MB limit"}, status_code=413)
+    return await call_next(request)
+
+
+# Added last so it wraps the check above: browsers must see CORS headers on refusals too.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"] if "*" in _cors_origins else _cors_origins,

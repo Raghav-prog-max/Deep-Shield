@@ -12,13 +12,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from deep_shield.api.uploads import limit_upload_rate, save_upload
 from deep_shield.common.schema import ModuleResult
 from deep_shield.engines.deepfake import ALL_TASKS, DeepfakeImageIntegrityEngine, EngineConfig
 from deep_shield.engines.deepfake.config import DEFAULT_TASKS
-from deep_shield.engines.deepfake.media import IMAGE_EXT, VIDEO_EXT
 
 router = APIRouter(prefix="/api/v1/m02", tags=["M02 Deepfake & Image Integrity"])
 
@@ -35,7 +35,7 @@ def health():
     return get_engine().health()
 
 
-@router.post("/analyze", response_model=ModuleResult)
+@router.post("/analyze", response_model=ModuleResult, dependencies=[Depends(limit_upload_rate)])
 def analyze(
     file: UploadFile = File(...),
     tasks: str = Form("", description=("Comma-separated. Empty = defaults (images: " + ",".join(DEFAULT_TASKS)
@@ -47,29 +47,13 @@ def analyze(
     ``engine.analyze`` from the background worker (RQ/Celery) with the same arguments."""
     eng = get_engine()
     cfg = eng.cfg
-    name = Path(file.filename or "upload").name
-    ext = Path(name).suffix.lower()
-    if ext not in IMAGE_EXT | VIDEO_EXT:
-        raise HTTPException(415, f"Unsupported file type '{ext}'")
     task_list = [t.strip() for t in tasks.split(",") if t.strip()] or None
     bad = [t for t in (task_list or []) if t not in ALL_TASKS]
     if bad:
         raise HTTPException(422, f"Invalid tasks {bad}; valid: {list(ALL_TASKS)}")
 
-    up_dir = cfg.evidence_dir / "_uploads"
-    up_dir.mkdir(parents=True, exist_ok=True)
-    dest = up_dir / f"{uuid.uuid4().hex}{ext}"
-    limit = cfg.max_upload_mb * 1024 * 1024
-    written = 0
+    dest, name = save_upload(file, cfg.evidence_dir / "_uploads", uuid.uuid4().hex)
     try:
-        with open(dest, "wb") as out:
-            while chunk := file.file.read(1 << 20):
-                written += len(chunk)
-                if written > limit:
-                    raise HTTPException(413, f"File exceeds {cfg.max_upload_mb} MB limit")
-                out.write(chunk)
-        if written == 0:
-            raise HTTPException(400, "Empty file")
         result = eng.analyze(dest, tasks=task_list, assume_face_crop=assume_face_crop, source_name=name)
     finally:
         if not cfg.keep_uploads:

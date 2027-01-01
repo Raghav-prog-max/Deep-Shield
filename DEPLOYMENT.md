@@ -16,7 +16,7 @@ Because single-container cloud hosts run one container per service, `Dockerfile`
 
 ### 1. Railway (`railway.json` included)
 1. Create a new Railway project from `Raghav-prog-max/Deep-Shield` — Railway automatically detects `railway.json` + `Dockerfile`.
-2. Attach a persistent volume at `/app/data` (recommended `5 GB`) and set environment variables `DEEPSHIELD_DEVICE=cpu`, `DEEPSHIELD_M02_BACKEND=hf`, `DEEPSHIELD_RETENTION_HOURS=168`.
+2. Attach a persistent volume at `/app/data` (recommended `5 GB`) and set environment variables `DEEPSHIELD_DEVICE=cpu`, `DEEPSHIELD_M02_BACKEND=hf`, `DEEPSHIELD_TRUST_PROXY=1`.
 3. Copy the generated `https://<your-app>.up.railway.app` URL and verify `GET /api/v1/intelligence/models`.
 
 ### 2. Render (`render.yaml` included)
@@ -60,8 +60,18 @@ Runs separate `api`, `worker`, `frontend`, `model-setup`, and `caddy` containers
 
 ## Operations, Retention & Limits
 
-- **Retention:** Uploaded source files are deleted immediately after worker processing. Derived evidence (`evidence_store/m01..m04`) and completed SQLite job records are automatically purged by the worker after `DEEPSHIELD_RETENTION_HOURS` (default `168` hours / 7 days), and can be deleted immediately via `DELETE /api/v1/intelligence/jobs/{job_id}` or `POST /api/v1/intelligence/retention/purge`.
-- **Upload Limit:** Default `200 MB` (`DEEPSHIELD_MAX_UPLOAD_MB`).
+- **Retention:** An uploaded file is deleted as soon as its analysis finishes. Results and evidence images are deleted after `DEEPSHIELD_RETENTION_HOURS` (default `1`). The worker checks every 5 minutes, or after the job it is running. A user can delete a job earlier with `DELETE /api/v1/intelligence/jobs/{job_id}`. `POST /api/v1/intelligence/retention/purge` removes every user's finished jobs, so it needs an `X-Admin-Token` header that matches `DEEPSHIELD_ADMIN_TOKEN`, and is off when that setting is empty.
+- **Upload limits:** Enforced for every upload route in `deep_shield/api/uploads.py`.
+
+  | Setting | Default | Meaning |
+  |---|---|---|
+  | `DEEPSHIELD_MAX_UPLOAD_MB` | `200` | Largest file. Images are also limited to 40 megapixels. |
+  | `DEEPSHIELD_IMAGE_ONLY` | `0` | `1` refuses video. |
+  | `DEEPSHIELD_UPLOADS_PER_HOUR` | `20` | Uploads per client address. `0` turns the limit off. |
+  | `DEEPSHIELD_MAX_QUEUED_JOBS` | `20` | More waiting jobs than this returns `503`. |
+  | `DEEPSHIELD_TRUST_PROXY` | `0` | Set `1` only behind a proxy that adds `X-Forwarded-For`. |
+
+  File type is checked from the file's content as well as its extension.
 - **Scaling:** SQLite is durable for a single host; for multi-replica API scaling, switch job storage to PostgreSQL + Redis/RQ or Celery + shared object storage.
 - **Advisory Policy:** Deployment does not make outputs operationally validated; all results remain separate and advisory for human review.
 
