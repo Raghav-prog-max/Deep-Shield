@@ -28,7 +28,8 @@ export async function resolveApiBase(preferredBase?: string): Promise<{ online: 
   for (const base of candidates) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
+      // A free server sleeps when idle and can need a minute to start. Other guesses answer fast or not at all.
+      const timer = setTimeout(() => controller.abort(), base && base === API_BASE ? 90_000 : 2500);
       const resp = await fetch(`${base}/api/v1/m01/health`, {
         signal: controller.signal,
         cache: "no-store",
@@ -58,20 +59,27 @@ export async function fetchLoadedModels(): Promise<Record<string, unknown> | nul
   }
 }
 
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const detail = body?.detail;
     const message = typeof detail === "string" ? detail : detail?.error || response.statusText;
-    throw new Error(message || `Request failed (${response.status})`);
+    throw new ApiError(response.status, message || `Request failed (${response.status})`);
   }
   return response.json() as Promise<T>;
 }
 
-export async function createAnalysisJob(file: File, zones: string): Promise<JobRecord> {
+export async function createAnalysisJob(file: File, zones: string, checks: string[] = []): Promise<JobRecord> {
   const form = new FormData();
   form.append("file", file);
   if (zones.trim()) form.append("zones", zones.trim());
+  if (checks.length) form.append("checks", checks.join(","));
   const response = await fetch(`${activeApiBase}/api/v1/intelligence/jobs`, {
     method: "POST",
     body: form,
@@ -108,4 +116,16 @@ export function evidenceUrl(module: string, path: string): string | null {
   const mediaId = encodeURIComponent(parts[parts.length - 2] || "");
   const filename = encodeURIComponent(parts[parts.length - 1] || "");
   return `${activeApiBase}/api/v1/${route}/evidence/${mediaId}/${filename}`;
+}
+
+export type UploadLimits = { image_only: boolean; max_upload_mb: number; uploads_per_hour: number; retention_hours: number };
+
+/** The limits the server enforces, or null when it does not say. */
+export async function fetchLimits(): Promise<UploadLimits | null> {
+  try {
+    const response = await fetch(`${activeApiBase}/api/v1/intelligence/limits`, { cache: "no-store" });
+    return response.ok ? ((await response.json()) as UploadLimits) : null;
+  } catch {
+    return null;
+  }
 }

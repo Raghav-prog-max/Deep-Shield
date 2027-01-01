@@ -85,3 +85,14 @@ export function describeTask(task: string) {
   console.error(`No wording for API task "${task}"`);
   return { name: "Check not recognised", wrongWhen: "the web page is older than the server." };
 }
+
+/** The checks a person can choose. Names match GET /api/v1/intelligence/checks. */
+export const CHECKS: { name: string; label: string; help: string; media: ("image" | "video")[]; optionalFor?: "video" }[] = [
+  { name: "edits", label: "Copied areas and edit maps", help: "Looks for parts copied within the picture.", media: ["image", "video"] },
+  { name: "faces", label: "Altered faces", help: "Looks for swapped or generated faces.", media: ["image", "video"] },
+  { name: "ai_image", label: "AI-generated image", help: "Looks at the whole picture. Weak on video, so it is off there.", media: ["image", "video"], optionalFor: "video" },
+  { name: "objects", label: "People and bags", help: "Marks people and bags.", media: ["image", "video"] },
+  { name: "video_events", label: "Movement and events", help: "Looks for running, crowding and unusual movement.", media: ["video"] },
+];
+
+export const checkLabel = (name: string) => CHECKS.find((check) => check.name === name)?.label ?? "Check not recognised";

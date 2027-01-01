@@ -5,6 +5,7 @@ import ast
 import re
 from pathlib import Path
 
+from deep_shield.api.checks import CHECKS
 from deep_shield.engines.deepfake.config import ALL_TASKS as M02_TASKS, SPECS
 from deep_shield.engines.forensics.engine import ALL_TASKS as M04_TASKS
 from deep_shield.engines.threat.detector import CLASS_NAMES
@@ -58,6 +59,11 @@ def test_every_result_has_wording():
 
 def test_every_task_has_wording():
     assert {*M01_TASKS, *M02_TASKS, *M03_TASKS, *M04_TASKS} - _keys("TASKS") == set()
+
+
+def test_every_check_can_be_chosen_by_name():
+    block = WORDING.split("export const CHECKS", 1)[1]
+    assert set(re.findall(r'\{ name: "(\w+)"', block)) == set(CHECKS)
 
 
 def test_nothing_found_never_claims_the_file_is_genuine():

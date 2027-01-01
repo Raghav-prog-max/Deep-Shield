@@ -1,27 +1,33 @@
 .button {
   display: inline-flex; align-items: center; justify-content: center;
-  min-height: var(--touch); padding: var(--space) calc(var(--space) * 2.5);
-  border: 1px solid var(--act); border-radius: var(--corner);
-  background: var(--act); color: var(--on-act);
-  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  min-height: var(--touch); padding: 0 22px;
+  border: 1px solid transparent; border-radius: var(--round); box-shadow: var(--lift);
+  background: var(--ink); color: var(--bg);
+  font: 500 14.5px/1.3 var(--sans); text-decoration: none; cursor: pointer;
+  transition: background-color var(--quick), border-color var(--quick);
 }
-.button:hover { text-decoration: underline; text-underline-offset: .2em; }
-.button:disabled { opacity: .55; cursor: not-allowed; text-decoration: none; }
-.button:focus-visible, .details summary:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
-.second { border-color: var(--soft); background: var(--panel); color: var(--ink); }
+.button:hover { background: color-mix(in oklab, var(--ink) 88%, var(--bg)); }
+.button:disabled { opacity: .45; cursor: not-allowed; }
+.button:focus-visible, .details summary:focus-visible { outline: 2px solid var(--act); outline-offset: 3px; }
+.second { border-color: var(--line); background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.second:hover { border-color: color-mix(in oklab, var(--ink) 25%, transparent); background: var(--pill); }
 
+/* The word stays in the normal text colour so it is easy to read. The dot and tint carry the colour. */
 .status {
-  display: inline-block; padding: .125rem var(--space); border-radius: var(--corner);
-  font-size: var(--text-small); font-weight: 700;
+  --tone: var(--none);
+  display: inline-flex; align-items: center; gap: var(--space); flex: none; padding: 4px 11px 4px 10px;
+  border-radius: var(--round); background: color-mix(in oklab, var(--tone) 16%, transparent);
+  color: var(--ink); font-size: var(--text-small); font-weight: 600; line-height: 1.4;
 }
-.flag { background: var(--flag-bg); color: var(--flag); }
-.unsure { background: var(--unsure-bg); color: var(--unsure); }
-.none { background: var(--none-bg); color: var(--none); }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.flag { --tone: var(--flag); }
+.unsure { --tone: var(--unsure); }
+.none { --tone: var(--none); }
 
-.notice { padding: calc(var(--space) * 1.5) calc(var(--space) * 2); border-radius: var(--corner); }
-.notice.none { background: var(--panel); }   /* the grey tint is lost on the grey page */
+.notice { display: flex; gap: 12px; padding: 14px 20px 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.notice::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: .55em; border-radius: 50%; background: var(--tone); }
 .notice p { margin: 0; color: var(--ink); }
 
-.details summary { display: flex; align-items: center; min-height: var(--touch); font-weight: 700; cursor: pointer; }
-.details summary::before { content: "+"; width: 1.5rem; }
+.details summary { display: flex; align-items: center; min-height: var(--touch); font-weight: 600; cursor: pointer; }
+.details summary::before { content: "+"; width: 1.5rem; color: var(--soft); }
 .details[open] summary::before { content: "–"; }

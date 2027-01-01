@@ -45,8 +45,8 @@ export default function ResultScreen({ result, mediaUrl, fileUrl, pdfUrl, jobId,
   return (
     <div className={styles.result}>
       <div className={styles.media} id="viewer">
-        <PhotoViewer src={mediaUrl} width={shown.width} height={shown.height} areas={areas} selected={selected} maps={maps}
-          view={view} onView={setView} onSelect={openCheck} />
+        {shown.kind === "video" ? <video className={styles.video} src={mediaUrl} controls aria-label="The video being checked" /> : <PhotoViewer src={mediaUrl} width={shown.width} height={shown.height} areas={areas} selected={selected} maps={maps}
+          view={view} onView={setView} onSelect={openCheck} />}
       </div>
       <div className={styles.panel}>
         <h2 className={styles.headline}>{shown.headline}</h2>

@@ -1,5 +1,6 @@
-import ReviewWorkspace from "@/components/ReviewWorkspace";
+import Page from "@/components/Page";
+import ReviewFlow from "@/components/review/ReviewFlow";
 
 export default function ReviewPage() {
-  return <ReviewWorkspace standalone />;
+  return <Page><ReviewFlow /></Page>;
 }

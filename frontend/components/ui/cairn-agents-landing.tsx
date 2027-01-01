@@ -982,6 +982,12 @@ const CNL_CSS = `
 }
 `
 
+function watchScheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-scheme"] })
+  return () => observer.disconnect()
+}
+
 const useIso = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect
 
 function useReduced() {
@@ -2149,7 +2155,8 @@ function Call({ kicker, title, text, data, image, tones, reduced, brand }: { kic
   const spark = sentimentPath(data.lines, marks, total, t, 238, 64)
   const ended = t >= total - 0.01
   const titleLines = splitTitle(title)
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window
+  const [canSpeak, setCanSpeak] = React.useState(false)   // set after start, so the server HTML matches
+  React.useEffect(() => setCanSpeak("speechSynthesis" in window), [])
 
   return (
     <section className="cnl-call" data-sec="demo">
@@ -2693,33 +2700,17 @@ export default function CairnAgentsLanding({
   const rootRef = React.useRef(null as HTMLDivElement | null)
   const [talk, setTalk] = React.useState(false)
 
-  const [currentScheme, setCurrentScheme] = React.useState<"light" | "dark">(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("cairn-theme")
-        if (saved === "light" || saved === "dark") return saved
-        if (scheme === "light" || scheme === "dark") return scheme
-        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-      } catch (e) {
-        return scheme === "dark" ? "dark" : "light"
-      }
-    }
-    return scheme === "dark" ? "dark" : "light"
-  })
-
-  React.useEffect(() => {
-    if (scheme === "light" || scheme === "dark") {
-      setCurrentScheme(scheme)
-    }
-  }, [scheme])
+  // The script in app/layout.tsx puts the saved theme on <html> before the first paint. Reading it through
+  // useSyncExternalStore keeps the server and browser HTML the same while React starts.
+  const currentScheme = React.useSyncExternalStore<"light" | "dark">(
+    watchScheme,
+    () => (scheme === "light" || scheme === "dark" ? scheme : document.documentElement.dataset.scheme === "light" ? "light" : "dark"),
+    () => (scheme === "light" ? "light" : "dark"),
+  )
 
   React.useEffect(() => {
     if (typeof window === "undefined") return
-    try {
-      localStorage.setItem("cairn-theme", currentScheme)
-    } catch (e) {}
     document.documentElement.classList.toggle("dark", currentScheme === "dark")
-    document.documentElement.setAttribute("data-scheme", currentScheme)
     const metaTheme = document.querySelector('meta[name="theme-color"]')
     if (metaTheme) {
       metaTheme.setAttribute("content", currentScheme === "dark" ? pal.night : pal.bg)
@@ -2728,11 +2719,12 @@ export default function CairnAgentsLanding({
   }, [currentScheme, pal.night, pal.bg])
 
   const toggleScheme = React.useCallback(() => {
-    setCurrentScheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark"
-      onSchemeChange?.(next)
-      return next
-    })
+    const next = document.documentElement.dataset.scheme === "light" ? "dark" : "light"
+    document.documentElement.dataset.scheme = next
+    try {
+      localStorage.setItem("cairn-theme", next)
+    } catch (e) {}
+    onSchemeChange?.(next)
   }, [onSchemeChange])
 
   const go = React.useCallback(

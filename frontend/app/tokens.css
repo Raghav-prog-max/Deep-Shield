@@ -1,31 +1,51 @@
-/* Every colour and size of the new screens lives here. They sit on .ds, not :root, until the last old
-   screen is removed, because the old stylesheet uses some of the same names. */
+/* Every colour and size of the app screens. The values are copied from the landing page
+   (.cnl-root in components/ui/cairn-agents-landing.tsx), named in the comments, so both look the same.
+   Dark is the default. The landing page and the theme button both set data-scheme on <html>. */
 .ds {
-  --bg: #dfe1e2;
-  --panel: #f6f7f7;
-  --ink: #17191b;
-  --soft: #565c61;      /* supporting text, and borders of controls: --line is too faint for those */
-  --line: #c3c8cb;
-  --act: #1f3fbf;
-  --on-act: #ffffff;
-  --flag: #b3301a;
-  --flag-bg: #f6ddd7;
-  --unsure: #7a5300;
-  --unsure-bg: #f5e6c3;
-  --none: #3f4a52;
-  --none-bg: #dde3e7;
+  color-scheme: dark;
+  --bg: #0c0d0d;                         /* --cnl-night-bg */
+  --ink: #efeeea;                        /* --cnl-ink */
+  --soft: #a5a7a2;                       /* --cnl-mute */
+  --line: rgba(255, 255, 255, .1);       /* --cnl-line */
+  --pill: #1d1f1e;                       /* --cnl-soft */
+  --panel: #151716;                      /* --cnl-card */
+  --inset: #202221;                      /* --cnl-card-soft */
+  --dash: color-mix(in oklab, var(--ink) 22%, transparent);      /* .cnl-drop border */
 
-  --text: 1rem;
-  --text-small: .875rem;
-  --text-large: 1.25rem;
-  --text-title: clamp(1.75rem, 4vw, 2.5rem);
+  --act: #2a6ee0;                        /* --cnl-agent: focus, sliders, ticks, drop zone */
+  --flag: #e4572e;                       /* --cnl-accent */
+  --unsure: #f59e0b;                     /* the landing page's "offline" dot */
+  --none: #94a3b8;                       /* the landing page's "checking" dot */
+  --label: #0b0b0c;                      /* --cnl-dark: message bubbles on a photo */
+  --on-label: #f2f2ef;
+
+  --serif: "Instrument Serif", "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: "Inter", "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text: 15px;
+  --text-small: 13.5px;
+  --text-large: 34px;                    /* .cnl-dialog-box h2 */
+  --text-title: clamp(38px, 5.2vw, 56px);/* .cnl-h2 */
   --space: .5rem;
-  --touch: 2.75rem;     /* 44 px */
-  --corner: 6px;
+  --touch: 44px;                         /* .cnl-pill.is-lg */
+  --corner: 9px;                         /* fields and tabs */
+  --corner-large: 14px;                  /* --cnl-r: photos and panels */
+  --round: 999px;
+  --lift: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 6px 18px -8px rgba(0, 0, 0, .45);   /* .cnl-pill */
   --quick: 200ms;
 
   min-height: 100vh;
   color: var(--ink);
   background: var(--bg);
-  font: 400 var(--text)/1.5 var(--font-archivo), system-ui, sans-serif;
+  font: 400 var(--text)/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+[data-scheme="light"] .ds {
+  color-scheme: light;
+  --bg: #f7f7f5;
+  --ink: #111211;
+  --soft: #5c5f5b;
+  --line: rgba(17, 18, 17, .1);
+  --pill: #ebebe8;
+  --panel: #fff;
+  --inset: #f1f1ef;
 }
