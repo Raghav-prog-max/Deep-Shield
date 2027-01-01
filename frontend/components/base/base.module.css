@@ -1,0 +1,27 @@
+.button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--touch); padding: var(--space) calc(var(--space) * 2.5);
+  border: 1px solid var(--act); border-radius: var(--corner);
+  background: var(--act); color: var(--on-act);
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.button:hover { text-decoration: underline; text-underline-offset: .2em; }
+.button:disabled { opacity: .55; cursor: not-allowed; text-decoration: none; }
+.button:focus-visible, .details summary:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+.second { border-color: var(--soft); background: var(--panel); color: var(--ink); }
+
+.status {
+  display: inline-block; padding: .125rem var(--space); border-radius: var(--corner);
+  font-size: var(--text-small); font-weight: 700;
+}
+.flag { background: var(--flag-bg); color: var(--flag); }
+.unsure { background: var(--unsure-bg); color: var(--unsure); }
+.none { background: var(--none-bg); color: var(--none); }
+
+.notice { padding: calc(var(--space) * 1.5) calc(var(--space) * 2); border-radius: var(--corner); }
+.notice.none { background: var(--panel); }   /* the grey tint is lost on the grey page */
+.notice p { margin: 0; color: var(--ink); }
+
+.details summary { display: flex; align-items: center; min-height: var(--touch); font-weight: 700; cursor: pointer; }
+.details summary::before { content: "+"; width: 1.5rem; }
+.details[open] summary::before { content: "–"; }

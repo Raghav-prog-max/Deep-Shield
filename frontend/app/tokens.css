@@ -1,0 +1,31 @@
+/* Every colour and size of the new screens lives here. They sit on .ds, not :root, until the last old
+   screen is removed, because the old stylesheet uses some of the same names. */
+.ds {
+  --bg: #dfe1e2;
+  --panel: #f6f7f7;
+  --ink: #17191b;
+  --soft: #565c61;      /* supporting text, and borders of controls: --line is too faint for those */
+  --line: #c3c8cb;
+  --act: #1f3fbf;
+  --on-act: #ffffff;
+  --flag: #b3301a;
+  --flag-bg: #f6ddd7;
+  --unsure: #7a5300;
+  --unsure-bg: #f5e6c3;
+  --none: #3f4a52;
+  --none-bg: #dde3e7;
+
+  --text: 1rem;
+  --text-small: .875rem;
+  --text-large: 1.25rem;
+  --text-title: clamp(1.75rem, 4vw, 2.5rem);
+  --space: .5rem;
+  --touch: 2.75rem;     /* 44 px */
+  --corner: 6px;
+  --quick: 200ms;
+
+  min-height: 100vh;
+  color: var(--ink);
+  background: var(--bg);
+  font: 400 var(--text)/1.5 var(--font-archivo), system-ui, sans-serif;
+}
