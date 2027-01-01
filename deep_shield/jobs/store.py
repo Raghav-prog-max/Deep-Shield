@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import json
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -244,15 +245,52 @@ class AnalysisJobStore:
                 purged += 1
         return purged
 
+    def count_active(self) -> int:
+        with self._connection() as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM analysis_jobs WHERE status IN ('queued', 'running')").fetchone()[0]
+
+    def purge_orphans(self, max_age_hours: float, evidence_root: Path | None = None) -> int:
+        """Delete old evidence and uploads that no job row points to.
+
+        Direct ``/api/v1/mXX/analyze`` calls never create a job, and a crash can leave an upload
+        behind, so ``purge_expired`` alone would keep those files for ever.
+        """
+        cutoff = time.time() - max_age_hours * 3600
+        with self._connection() as conn:
+            in_use = {row[0] for row in conn.execute(
+                "SELECT media_id FROM analysis_jobs WHERE media_id IS NOT NULL")}
+        removed = 0
+        for directory in self._evidence_directories(evidence_root):
+            if not directory.is_dir():
+                continue
+            for entry in directory.iterdir():
+                if entry.name == "_uploads":
+                    for upload in entry.iterdir():
+                        if upload.is_file() and upload.stat().st_mtime < cutoff:
+                            upload.unlink(missing_ok=True)
+                            removed += 1
+                elif entry.is_dir() and entry.name not in in_use:
+                    newest = max((f.stat().st_mtime for f in entry.iterdir()), default=entry.stat().st_mtime)
+                    if newest < cutoff:
+                        shutil.rmtree(entry, ignore_errors=True)
+                        removed += 1
+        return removed
+
     @staticmethod
     def _delete_media_evidence(media_id: str, evidence_root: Path | None = None) -> None:
         if not media_id or "/" in media_id or "\\" in media_id or ".." in media_id:
             return
-        base = evidence_root or (ROOT / "evidence_store")
-        directories = {"m01": "DEEPSHIELD_M01_EVIDENCE_DIR", "m02": "DEEPSHIELD_EVIDENCE_DIR",
-                       "m03": "DEEPSHIELD_M03_EVIDENCE_DIR", "m04": "DEEPSHIELD_M04_EVIDENCE_DIR"}
-        for module, setting in directories.items():
-            directory = base / module
-            if evidence_root is None and os.getenv(setting):
-                directory = ROOT / Path(os.environ[setting]).expanduser()
+        for directory in AnalysisJobStore._evidence_directories(evidence_root):
             shutil.rmtree(directory / media_id, ignore_errors=True)
+
+    @staticmethod
+    def _evidence_directories(evidence_root: Path | None = None) -> list[Path]:
+        settings = {"m01": "DEEPSHIELD_M01_EVIDENCE_DIR", "m02": "DEEPSHIELD_EVIDENCE_DIR",
+                    "m03": "DEEPSHIELD_M03_EVIDENCE_DIR", "m04": "DEEPSHIELD_M04_EVIDENCE_DIR"}
+        base = evidence_root or (ROOT / "evidence_store")
+        return [
+            ROOT / Path(os.environ[setting]).expanduser()
+            if evidence_root is None and os.getenv(setting) else base / module
+            for module, setting in settings.items()
+        ]

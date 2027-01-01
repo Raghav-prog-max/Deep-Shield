@@ -22,6 +22,8 @@ services:
       DEEPSHIELD_M04_EVIDENCE_DIR: /app/evidence_store/m04
       DEEPSHIELD_DEVICE: cpu
       DEEPSHIELD_MAX_UPLOAD_MB: 200
+      # Caddy already asks for a password, and every request reaches the API from one proxy address.
+      DEEPSHIELD_UPLOADS_PER_HOUR: 0
     volumes:
       - model-store:/app/models:ro
       - hf-cache:/root/.cache/huggingface

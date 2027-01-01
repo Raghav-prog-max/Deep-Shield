@@ -7,11 +7,11 @@ import uuid
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from deep_shield.api.uploads import limit_upload_rate, save_upload
 from deep_shield.common.schema import ModuleResult
-from deep_shield.engines.deepfake.media import IMAGE_EXT, VIDEO_EXT
 from deep_shield.engines.threat import ThreatConfig, ThreatIntelligenceEngine
 
 router = APIRouter(prefix="/api/v1/m01", tags=["M01 Threat Intelligence"])
@@ -28,39 +28,21 @@ def health():
     return get_engine().health()
 
 
-@router.post("/analyze", response_model=ModuleResult)
+@router.post("/analyze", response_model=ModuleResult, dependencies=[Depends(limit_upload_rate)])
 def analyze(
     file: UploadFile = File(...),
     zones: str = Form("", description="Optional JSON array of normalized polygon zones."),
 ):
     engine = get_engine()
     cfg = engine.cfg
-    filename = Path((file.filename or "upload").replace("\\", "/")).name
-    extension = Path(filename).suffix.lower()
-    if extension not in IMAGE_EXT | VIDEO_EXT:
-        raise HTTPException(415, f"Unsupported file type '{extension}'")
-
-    upload_dir = cfg.evidence_dir / "_uploads"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    destination = upload_dir / f"{uuid.uuid4().hex}{extension}"
-    written = 0
-    limit = cfg.max_upload_mb * 1024 * 1024
+    destination, filename = save_upload(file, cfg.evidence_dir / "_uploads", uuid.uuid4().hex)
     try:
-        with destination.open("wb") as output:
-            while chunk := file.file.read(1 << 20):
-                written += len(chunk)
-                if written > limit:
-                    raise HTTPException(413, f"File exceeds {cfg.max_upload_mb} MB limit")
-                output.write(chunk)
-        if not written:
-            raise HTTPException(400, "Empty file")
         result = engine.analyze(destination, zones=zones or None, source_name=filename)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     finally:
         if not cfg.keep_uploads:
             destination.unlink(missing_ok=True)
-        file.file.close()
     if result.status == "failed":
         raise HTTPException(422, detail={"error": result.error, "media_id": result.media_id})
     return result

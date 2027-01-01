@@ -11,7 +11,9 @@ services:
       - key: DEEPSHIELD_M02_BACKEND
         value: hf
       - key: DEEPSHIELD_RETENTION_HOURS
-        value: "168"
+        value: "1"
+      - key: DEEPSHIELD_TRUST_PROXY
+        value: "1"
       - key: DEEPSHIELD_DATABASE_PATH
         value: /app/data/deep_shield.sqlite3
     disk:
