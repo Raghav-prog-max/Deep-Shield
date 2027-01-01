@@ -1,5 +1,7 @@
 # Model and Event Evaluation
 
+> This is an older record. For current results and the commands behind them, see the [README](README.md).
+
 ## Consolidated Evaluation, Real Video Benchmark & Stress-Test Reports
 
 All training, real-video benchmark, and deep stress-test reports are checked into the repository under `reports/`:
