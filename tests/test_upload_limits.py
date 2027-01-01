@@ -149,3 +149,15 @@ def test_purge_removes_leftovers_that_have_no_job(tmp_path):
     store.purge_orphans(max_age_hours=1, evidence_root=root)
     assert not old.exists() and not stale_upload.exists()
     assert new.exists()
+
+
+@pytest.mark.parametrize("setting, loads", [("0", True), ("1", False)])
+def test_image_only_api_leaves_models_to_the_worker(monkeypatch, setting, loads):
+    from deep_shield.api import main
+
+    warmed = []
+    monkeypatch.setenv("DEEPSHIELD_IMAGE_ONLY", setting)
+    monkeypatch.setattr(main.get_engine(), "warmup", lambda: warmed.append(True))
+    with TestClient(main.app):
+        pass
+    assert bool(warmed) is loads

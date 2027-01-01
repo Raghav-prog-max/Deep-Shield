@@ -1,35 +1,58 @@
-# Deployment Guide — Local, Cloud Backend & Single-Host HTTPS
+# Deployment
 
-DEEP SHIELD supports two production deployment modes:
+Two ways to run the server:
 
-1. **Cloud Single-Container Backend (Railway, Render, HuggingFace Spaces) + Vercel Frontend** — fastest way to let any remote browser/device run real M01–M04 PyTorch inference through `https://deep-shield-sooty.vercel.app`.
-2. **Single-Host Docker Compose + Caddy HTTPS** — self-hosted Linux server serving both frontend and backend behind Basic Auth + automatic TLS.
+- **Option A:** one container for the API and the worker, with the web page on Vercel. The public demo uses the photo-only version.
+- **Option B:** everything on one Linux machine with Docker Compose, HTTPS and a password.
 
 ---
 
-## Option A: Cloud Backend (Railway / Render / HuggingFace Spaces) + Vercel
+## Option A: one container and Vercel
 
-Because single-container cloud hosts run one container per service, `Dockerfile` defaults to `python scripts/cloud_entrypoint.py`, which:
-- Downloads missing local weights (`hustvl/yolos-tiny`, SigLIP2, YuNet) automatically on first boot if not already baked in.
-- Launches and supervises the durable SQLite background worker (`python -m deep_shield.jobs.worker`).
-- Serves FastAPI on `0.0.0.0:$PORT` (handles Railway/Render dynamic `PORT` and HuggingFace Spaces port `7860`).
+`scripts/cloud_entrypoint.py` starts the API and the worker, and restarts the worker if it stops. Models that are missing are downloaded at the first start.
 
-### 1. Railway (`railway.json` included)
-1. Create a new Railway project from `Raghav-prog-max/Deep-Shield` — Railway automatically detects `railway.json` + `Dockerfile`.
-2. Attach a persistent volume at `/app/data` (recommended `5 GB`) and set environment variables `DEEPSHIELD_DEVICE=cpu`, `DEEPSHIELD_M02_BACKEND=hf`, `DEEPSHIELD_TRUST_PROXY=1`.
-3. Copy the generated `https://<your-app>.up.railway.app` URL and verify `GET /api/v1/intelligence/models`.
+| File | Checks | Largest file | Models |
+|---|---|---|---|
+| `Dockerfile.hf` | Photos only | 10 MB | Downloaded while the image is built |
+| `Dockerfile` | Photos and video | 200 MB | Downloaded at the first start |
 
-### 2. Render (`render.yaml` included)
-1. In Render, choose **New → Blueprint** and select `Raghav-prog-max/Deep-Shield` — Render reads `render.yaml` (Docker runtime, `/api/v1/m01/health` check, persistent `/app/data` disk).
-2. Verify `GET https://<your-service>.onrender.com/api/v1/intelligence/models`.
+### How much memory the photo server needs
 
-### 3. HuggingFace Spaces (Free 16 GB RAM CPU Tier — `Dockerfile.hf` included)
-1. Create a new HuggingFace Space with SDK **Docker** (blank template).
-2. Push this repo using `Dockerfile.hf` as `Dockerfile` (bakes M01 + M02 weights at build time and listens on port `7860`).
-3. Verify `GET https://<your-user>-<space>.hf.space/api/v1/intelligence/models`.
+**At least 2 GB.** Measured on 1 January 2027 on a Windows 11 laptop, without Docker:
 
-### 4. Connect Vercel Frontend (`https://deep-shield-sooty.vercel.app`)
-Set `NEXT_PUBLIC_API_BASE_URL` in Vercel Project Settings → Environment Variables to your cloud backend URL (e.g. `https://<your-app>.up.railway.app`), then redeploy `frontend/` — or paste the URL directly into the workspace's `CONNECT / RETRY` bar at runtime.
+| Measurement | Result |
+|---|---|
+| Two photos, one after another | 10.1 s, then 7.5 s |
+| Peak memory while checking | 1,364 MB |
+| Peak memory if someone also opens `/api/v1/intelligence/models` | 1,778 MB |
+
+Run it yourself with `python scripts/measure_server.py`. A host with a slower processor will take longer. Video was not measured and needs more.
+
+### Where to host it
+
+Plans as of 1 January 2027. Check the current terms before you choose.
+
+| Host | Fits? |
+|---|---|
+| [Render](https://render.com/docs/free) free plan | No. It has 512 MB. `render.yaml` uses a paid plan. |
+| [Railway](https://railway.com/pricing) free plan | No. It has 0.5 GB. `railway.json` needs a paid plan. |
+| [Hugging Face](https://huggingface.co/docs/hub/en/spaces-overview) Docker Space | Needs a paid PRO account. |
+| [Modal](https://modal.com/pricing) | Has $30 of free credit a month, but needs a payment method. |
+| Google Cloud Run | Needs a billing account. |
+
+### Steps
+
+1. Build and test the photo server:
+
+   ```sh
+   docker build -f Dockerfile.hf -t deep-shield-photos .
+   docker run --rm -p 7860:7860 -e DEEPSHIELD_TRUST_PROXY=0 deep-shield-photos
+   ```
+
+2. Deploy it with at least 2 GB of memory and one instance. Jobs are kept in a SQLite file, so a second instance would not see them.
+3. Keep `DEEPSHIELD_TRUST_PROXY=1` only if the host's proxy adds `X-Forwarded-For`. Otherwise set it to `0`.
+4. Open `https://<your-server>/api/v1/intelligence/limits` and check that `image_only` is `true`.
+5. In Vercel, set `NEXT_PUBLIC_API_BASE_URL` to the server's address and deploy the web page again. If the page is not on `deep-shield-sooty.vercel.app`, add its address to `DEEPSHIELD_CORS_ORIGINS` on the server.
 
 ---
 

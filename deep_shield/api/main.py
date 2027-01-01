@@ -15,11 +15,14 @@ from deep_shield.api.routes_forensics import get_engine as get_m04_engine, route
 from deep_shield.api.routes_intelligence import router as intelligence_router
 from deep_shield.api.routes_threat import get_engine as get_m01_engine, router as m01_router
 from deep_shield.api.routes_video_events import get_engine as get_m03_engine, router as m03_router
-from deep_shield.api.uploads import max_upload_mb
+from deep_shield.api.uploads import image_only, max_upload_mb
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if image_only():               # the small public server: only the worker loads models, to save memory
+        yield
+        return
     try:
         get_m01_engine().health()
         get_engine().warmup()      # load M02 SigLIP2 + trained face head + YuNet
