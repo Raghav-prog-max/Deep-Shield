@@ -1,0 +1,10 @@
+.header, .main { width: 100%; max-width: 88rem; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 calc(var(--space) * 3); padding-block: var(--space); }
+.header nav { display: flex; gap: calc(var(--space) * 3); }
+.header a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--ink); text-decoration: none; }
+.header a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.header .brand { font-size: var(--text-large); font-weight: 700; }
+.main { padding-block: calc(var(--space) * 2) calc(var(--space) * 8); }
+.page a:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+.skip { position: absolute; left: -999rem; padding: var(--space); background: var(--panel); color: var(--ink); }
+.skip:focus { left: var(--space); top: var(--space); z-index: 1; }

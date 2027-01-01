@@ -4,7 +4,6 @@ on:
   push:
     branches: [main, udbhav-branch]
   pull_request:
-    branches: [main]
 
 jobs:
   backend-tests:
