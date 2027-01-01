@@ -18,15 +18,16 @@ Two ways to run the server:
 
 ### How much memory the photo server needs
 
-**At least 2 GB.** Measured on 1 January 2027 on a Windows 11 laptop, without Docker:
+**Give it 2 GB and 2 CPUs.** Measured on 1 January 2027 with two photos, one after another:
 
-| Measurement | Result |
-|---|---|
-| Two photos, one after another | 10.1 s, then 7.5 s |
-| Peak memory while checking | 1,364 MB |
-| Peak memory if someone also opens `/api/v1/intelligence/models` | 1,778 MB |
+| Measurement | Docker, limited to 2 GB and 2 CPUs | Windows 11 laptop, no Docker |
+|---|---|---|
+| Time for each photo | 6.1 s, 12.6 s (an earlier run: 5.6 s, 8.6 s) | 10.1 s, 7.5 s |
+| Peak memory, including `/api/v1/intelligence/models` | 905 MB (the higher of two runs) | 1,778 MB |
 
-Run it yourself with `python scripts/measure_server.py`. A host with a slower processor will take longer. Video was not measured and needs more.
+Less than 2 GB was not tested. For the laptop numbers, run `python scripts/measure_server.py`. A slower processor will take longer. Video was not measured and needs more.
+
+**Threads:** `Dockerfile.hf` sets `OMP_NUM_THREADS` and `OPENCV_FOR_THREADS_NUM` to 2. If the server has a different number of CPUs, set both to that number. Without them, the first photo was still not finished after 69 s on 2 CPUs.
 
 ### Where to host it
 
@@ -46,7 +47,7 @@ Plans as of 1 January 2027. Check the current terms before you choose.
 
    ```sh
    docker build -f Dockerfile.hf -t deep-shield-photos .
-   docker run --rm -p 7860:7860 -e DEEPSHIELD_TRUST_PROXY=0 deep-shield-photos
+   docker run --rm --memory 2g --cpus 2 -p 7860:7860 -e DEEPSHIELD_TRUST_PROXY=0 deep-shield-photos
    ```
 
 2. Deploy it with at least 2 GB of memory and one instance. Jobs are kept in a SQLite file, so a second instance would not see them.

@@ -29,5 +29,9 @@ RUN mkdir -p /app/data /app/evidence_store /app/models && chown -R user:user /ap
 USER user
 RUN python scripts/download_m01_model.py && python scripts/download_models.py
 
+# Without this, the models start one thread per core of the host machine. On a server limited to
+# 2 CPUs they then block each other, and a photo takes over a minute. Match it to the server's CPUs.
+ENV OMP_NUM_THREADS=2 OPENCV_FOR_THREADS_NUM=2
+
 EXPOSE 7860
 CMD ["python", "scripts/cloud_entrypoint.py"]
